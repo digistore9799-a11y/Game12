@@ -1,4 +1,3 @@
-
 name: Build Android APK
 
 on:
@@ -58,7 +57,6 @@ jobs:
           mkdir -p assets
           python3 - <<'PY'
           from PIL import Image
-          from pathlib import Path
 
           src = Image.open("public/app-icon-source.png").convert("RGBA")
           src.resize((1024, 1024), Image.Resampling.LANCZOS).save("assets/icon-only.png", optimize=True)
@@ -76,103 +74,15 @@ jobs:
       - name: Sync Android
         run: npx cap sync android
 
-      - name: Configure and Validate Android Release Signing
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-
-          echo "Checking Android signing secrets..."
-
-          for secret_name in \
-            ANDROID_KEYSTORE_BASE64 \
-            ANDROID_KEYSTORE_PASSWORD \
-            ANDROID_KEY_ALIAS \
-            ANDROID_KEY_PASSWORD
-          do
-            if [ -z "${!secret_name:-}" ]; then
-              echo "::error::Missing GitHub Secret: ${secret_name}"
-              exit 1
-            fi
-          done
-
-          echo "Decoding existing Android Keystore..."
-
-          mkdir -p android/app
-
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" \
-            | base64 --decode > android/app/island-release.jks
-
-          if [ ! -s android/app/island-release.jks ]; then
-            echo "::error::Decoded Keystore file is empty."
-            exit 1
-          fi
-
-          echo "Validating Keystore format and credentials..."
-
-          keytool -list \
-            -keystore android/app/island-release.jks \
-            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
-            -alias "$ANDROID_KEY_ALIAS" \
-            -v > /dev/null
-
-          echo "Keystore validation successful."
-
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          gradle_file = Path("android/app/build.gradle")
-
-          if not gradle_file.exists():
-              raise SystemExit("android/app/build.gradle not found")
-
-          text = gradle_file.read_text()
-
-          if "signingConfigs" in text and "signingConfigs.release" in text:
-              raise SystemExit("Release signing configuration already exists. Refusing to duplicate it.")
-
-          pattern = r'buildTypes\s*\{\s*release\s*\{'
-
-          replacement = """signingConfigs {
-                  release {
-                      storeFile file("island-release.jks")
-                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
-                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
-                  }
-              }
-
-              buildTypes {
-                  release {
-                      signingConfig signingConfigs.release"""
-
-          updated, count = re.subn(pattern, replacement, text, count=1)
-
-          if count != 1:
-              raise SystemExit("Could not find the release buildTypes block in android/app/build.gradle")
-
-          gradle_file.write_text(updated)
-
-          print("Release signing configuration applied successfully.")
-          PY
-
-      - name: Build signed Release APK
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Build Debug APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease
+          ./gradlew assembleDebug
 
-      - name: Upload Release APK
+      - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: Island-Lost-Memories-Release-APK
-          path: android/app/build/outputs/apk/release/app-release.apk
+          name: Island-Lost-Memories-Debug-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
