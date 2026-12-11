@@ -207,7 +207,7 @@ export const MainMenuScreen: React.FC<MainMenuProps> = ({
 
       <footer className="relative z-10 w-full flex items-center justify-end">
         <span className="font-label text-xs px-2.5 py-1 rounded-md bg-dark-surface/75 text-dark-on-surface">
-          First Island Edition · Offline Ready
+          Archipelago Edition · Offline Ready
         </span>
       </footer>
 
@@ -330,9 +330,9 @@ export const TutorialScreen: React.FC<{ onStartIsland: () => void }> = ({ onStar
           <div className="w-5 h-5 rounded-full bg-light-surface" />
         </div>
         <div>
-          <h2 className="font-title text-sm">2. Move</h2>
+          <h2 className="font-title text-sm">2. Move, Sprint &amp; Swim</h2>
           <p className="font-body text-xs text-light-on-surface-variant">
-            Drag the left joystick (or WASD / Arrows) to explore. Trees, rocks, and walls block movement.
+            Use joystick or WASD/Arrows. Hold Shift (or Sprint) to run, Q to Dodge Roll, and cross shallows or build Bridges.
           </p>
         </div>
       </article>
@@ -342,9 +342,9 @@ export const TutorialScreen: React.FC<{ onStartIsland: () => void }> = ({ onStar
           <Backpack className="w-6 h-6" />
         </div>
         <div>
-          <h2 className="font-title text-sm">3. Hotbar &amp; Bag</h2>
+          <h2 className="font-title text-sm">3. Craft, Build &amp; Fish</h2>
           <p className="font-body text-xs text-light-on-surface-variant">
-            Tap bottom slots to switch tools or eat food. Open your bag to equip armor or pin items.
+            Switch tools via hotbar, equip armor in Bag, build Shelters &amp; Bridges, and fish in coastal shoals.
           </p>
         </div>
       </article>
@@ -354,9 +354,9 @@ export const TutorialScreen: React.FC<{ onStartIsland: () => void }> = ({ onStar
           <Hand className="w-6 h-6" />
         </div>
         <div>
-          <h2 className="font-title text-sm">4. Interact &amp; Fight</h2>
+          <h2 className="font-title text-sm">4. Explore Archipelago</h2>
           <p className="font-body text-xs text-light-on-surface-variant">
-            Approach trees, rocks, pond, or clues to interact. Use Attack with a spear against threats.
+            Attune Waystones for fast travel, sail to 5 islands, descend into caverns, and fight threats with E/Space.
           </p>
         </div>
       </article>

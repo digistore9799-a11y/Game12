@@ -1,7 +1,11 @@
 import {
+  ACHIEVEMENTS,
   ASHPEAK_MARGIN,
   ASHPEAK_WORLD_HEIGHT,
   ASHPEAK_WORLD_WIDTH,
+  EMERALD_MARGIN,
+  EMERALD_WORLD_HEIGHT,
+  EMERALD_WORLD_WIDTH,
   ISLAND_MARGIN,
   ITEMS,
   MIST_MARGIN,
@@ -19,6 +23,7 @@ import {
   WORLD_WIDTH,
 } from '../data/gameData';
 import {
+  AchievementDef,
   GameState,
   InteractionTarget,
   MilestoneBanner,
@@ -34,11 +39,19 @@ export interface DayNightInfo {
 }
 
 export const MAIN_STREAM_POINTS: [number, number][] = [
-  [1620, 560],
-  [1690, 710],
-  [1660, 860],
-  [1740, 1000],
-  [1760, 1110],
+  [2020, 810],
+  [2090, 960],
+  [2060, 1110],
+  [2140, 1250],
+  [2160, 1360],
+];
+
+export const CASCADE_STREAM_POINTS: [number, number][] = [
+  [2820, 840],
+  [2690, 990],
+  [2510, 1140],
+  [2310, 1260],
+  [2160, 1360],
 ];
 
 export function getDayNightInfo(timeOfDay: number): DayNightInfo {
@@ -66,8 +79,11 @@ export function getEffectiveDarkness(
   let extra = 0;
   if (region === 'shadow_hollow') extra += base.isNight ? 0.08 : 0.16;
   if (region === 'ashpeak_isle') extra += base.isNight ? 0.05 : 0.08;
-  if (weather === 'storm') extra += 0.12;
+  if (region === 'emerald_jungle') extra += base.isNight ? 0.04 : 0.05;
+  if (weather === 'storm') extra += 0.13;
+  else if (weather === 'rain') extra += 0.08;
   else if (weather === 'mist') extra += 0.06;
+  else if (weather === 'cloudy') extra += 0.04;
   return {
     ...base,
     darknessAlpha: Math.min(0.86, base.darknessAlpha + extra),
@@ -105,6 +121,15 @@ export function getAshpeakScaleAtAngle(angle: number): number {
   );
 }
 
+export function getEmeraldJungleScaleAtAngle(angle: number): number {
+  return (
+    1 +
+    0.065 * Math.cos(2 * angle - 0.7) +
+    0.05 * Math.sin(3 * angle + 0.2) -
+    0.03 * Math.cos(4 * angle)
+  );
+}
+
 export function getSunkenVaultScaleAtAngle(angle: number): number {
   return 1 + 0.05 * Math.cos(4 * angle) + 0.03 * Math.sin(2 * angle - 0.4);
 }
@@ -117,6 +142,8 @@ export function getScaleAtAngleForRegion(region: RegionId, angle: number): numbe
       return getShadowHollowScaleAtAngle(angle);
     case 'ashpeak_isle':
       return getAshpeakScaleAtAngle(angle);
+    case 'emerald_jungle':
+      return getEmeraldJungleScaleAtAngle(angle);
     case 'sunken_vault':
       return getSunkenVaultScaleAtAngle(angle);
     default:
@@ -130,36 +157,43 @@ export function getRegionEllipse(region: RegionId) {
       return {
         cx: MIST_WORLD_WIDTH / 2,
         cy: MIST_WORLD_HEIGHT / 2,
-        rx: MIST_WORLD_WIDTH / 2 - MIST_MARGIN - 60, // 610
-        ry: MIST_WORLD_HEIGHT / 2 - MIST_MARGIN - 35, // 410
+        rx: MIST_WORLD_WIDTH / 2 - MIST_MARGIN - 60,
+        ry: MIST_WORLD_HEIGHT / 2 - MIST_MARGIN - 35,
       };
     case 'shadow_hollow':
       return {
         cx: SHADOW_WORLD_WIDTH / 2,
         cy: SHADOW_WORLD_HEIGHT / 2,
-        rx: SHADOW_WORLD_WIDTH / 2 - SHADOW_MARGIN - 90, // 920
-        ry: SHADOW_WORLD_HEIGHT / 2 - SHADOW_MARGIN - 45, // 640
+        rx: SHADOW_WORLD_WIDTH / 2 - SHADOW_MARGIN - 90,
+        ry: SHADOW_WORLD_HEIGHT / 2 - SHADOW_MARGIN - 45,
       };
     case 'ashpeak_isle':
       return {
         cx: ASHPEAK_WORLD_WIDTH / 2,
         cy: ASHPEAK_WORLD_HEIGHT / 2,
-        rx: ASHPEAK_WORLD_WIDTH / 2 - ASHPEAK_MARGIN - 90, // 870
-        ry: ASHPEAK_WORLD_HEIGHT / 2 - ASHPEAK_MARGIN - 45, // 590
+        rx: ASHPEAK_WORLD_WIDTH / 2 - ASHPEAK_MARGIN - 90,
+        ry: ASHPEAK_WORLD_HEIGHT / 2 - ASHPEAK_MARGIN - 45,
+      };
+    case 'emerald_jungle':
+      return {
+        cx: EMERALD_WORLD_WIDTH / 2,
+        cy: EMERALD_WORLD_HEIGHT / 2,
+        rx: EMERALD_WORLD_WIDTH / 2 - EMERALD_MARGIN - 70,
+        ry: EMERALD_WORLD_HEIGHT / 2 - EMERALD_MARGIN - 40,
       };
     case 'sunken_vault':
       return {
         cx: VAULT_WORLD_WIDTH / 2,
         cy: VAULT_WORLD_HEIGHT / 2,
-        rx: VAULT_WORLD_WIDTH / 2 - VAULT_MARGIN - 40, // 690
-        ry: VAULT_WORLD_HEIGHT / 2 - VAULT_MARGIN - 20, // 460
+        rx: VAULT_WORLD_WIDTH / 2 - VAULT_MARGIN - 40,
+        ry: VAULT_WORLD_HEIGHT / 2 - VAULT_MARGIN - 20,
       };
     default:
       return {
         cx: WORLD_WIDTH / 2,
         cy: WORLD_HEIGHT / 2,
-        rx: WORLD_WIDTH / 2 - ISLAND_MARGIN - 70, // 1240
-        ry: WORLD_HEIGHT / 2 - ISLAND_MARGIN - 20, // 840
+        rx: WORLD_WIDTH / 2 - ISLAND_MARGIN - 70,
+        ry: WORLD_HEIGHT / 2 - ISLAND_MARGIN - 20,
       };
   }
 }
@@ -168,6 +202,14 @@ export function getIslandRadiusScaleAtPoint(x: number, y: number, region: Region
   const { cx, cy } = getRegionEllipse(region);
   const angle = Math.atan2(y - cy, x - cx);
   return getScaleAtAngleForRegion(region, angle);
+}
+
+export function getIslandNormalizedDistSq(x: number, y: number, region: RegionId = 'main'): number {
+  const { cx, cy, rx, ry } = getRegionEllipse(region);
+  const scale = getIslandRadiusScaleAtPoint(x, y, region);
+  const nx = (x - cx) / (rx * scale);
+  const ny = (y - cy) / (ry * scale);
+  return nx * nx + ny * ny;
 }
 
 export function getIslandCoastlinePoints(
@@ -189,30 +231,38 @@ export function getIslandCoastlinePoints(
 }
 
 export function isWaterAt(x: number, y: number, region: RegionId = 'main'): boolean {
-  const { cx, cy, rx, ry } = getRegionEllipse(region);
-  const scale = getIslandRadiusScaleAtPoint(x, y, region);
-  const nx = (x - cx) / (rx * scale);
-  const ny = (y - cy) / (ry * scale);
-  return nx * nx + ny * ny > 1.0;
+  return getIslandNormalizedDistSq(x, y, region) > 1.0;
+}
+
+export function isShallowWaterAt(x: number, y: number, region: RegionId = 'main'): boolean {
+  if (region === 'sunken_vault') return false;
+  const distSq = getIslandNormalizedDistSq(x, y, region);
+  return distSq > 1.0 && distSq <= 1.11;
+}
+
+export function isDeepWaterAt(x: number, y: number, region: RegionId = 'main'): boolean {
+  const distSq = getIslandNormalizedDistSq(x, y, region);
+  if (region === 'sunken_vault') return distSq > 1.0;
+  return distSq > 1.11;
 }
 
 export function isBeachAt(x: number, y: number, region: RegionId = 'main'): boolean {
   if (region === 'sunken_vault') return false;
-  const { cx, cy, rx, ry } = getRegionEllipse(region);
-  const scale = getIslandRadiusScaleAtPoint(x, y, region);
-  const nx = (x - cx) / (rx * scale);
-  const ny = (y - cy) / (ry * scale);
-  const dist = nx * nx + ny * ny;
+  const dist = getIslandNormalizedDistSq(x, y, region);
   return dist > 0.74 && dist <= 1.0;
 }
 
-export function distanceToStream(x: number, y: number): { dist: number; nearestX: number; nearestY: number } {
+function distanceToPolyline(
+  x: number,
+  y: number,
+  pts: [number, number][]
+): { dist: number; nearestX: number; nearestY: number } {
   let minDist = Infinity;
-  let nearestX = MAIN_STREAM_POINTS[0][0];
-  let nearestY = MAIN_STREAM_POINTS[0][1];
-  for (let i = 0; i < MAIN_STREAM_POINTS.length - 1; i++) {
-    const [x1, y1] = MAIN_STREAM_POINTS[i];
-    const [x2, y2] = MAIN_STREAM_POINTS[i + 1];
+  let nearestX = pts[0][0];
+  let nearestY = pts[0][1];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x1, y1] = pts[i];
+    const [x2, y2] = pts[i + 1];
     const dx = x2 - x1;
     const dy = y2 - y1;
     const lenSq = dx * dx + dy * dy;
@@ -229,11 +279,48 @@ export function distanceToStream(x: number, y: number): { dist: number; nearestX
   return { dist: minDist, nearestX, nearestY };
 }
 
+export function distanceToStream(x: number, y: number): { dist: number; nearestX: number; nearestY: number } {
+  const a = distanceToPolyline(x, y, MAIN_STREAM_POINTS);
+  const b = distanceToPolyline(x, y, CASCADE_STREAM_POINTS);
+  return a.dist <= b.dist ? a : b;
+}
+
 export function isNearStream(x: number, y: number): boolean {
-  return distanceToStream(x, y).dist <= 28;
+  return distanceToStream(x, y).dist <= 26;
+}
+
+export function isOnBridge(x: number, y: number, state: GameState): boolean {
+  if ((state.activeRegion || 'main') !== 'main') return false;
+  for (const st of state.structures) {
+    if (st.type !== 'bridge') continue;
+    const def = STRUCTURES.bridge;
+    if (Math.abs(x - st.x) <= def.width * 0.54 && Math.abs(y - st.y) <= def.height * 0.54) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function isSwimmingAt(x: number, y: number, state: GameState): boolean {
+  const region = state.activeRegion || 'main';
+  if (isOnBridge(x, y, state)) return false;
+  if (isShallowWaterAt(x, y, region)) return true;
+  if (region === 'main' && isNearStream(x, y)) return true;
+  for (const node of state.nodes) {
+    if ((node.region || 'main') !== region || node.hp <= 0) continue;
+    if (node.type === 'fresh_pond') {
+      const dx = x - node.x;
+      const dy = y - node.y;
+      if (dx * dx + dy * dy <= (node.radius * 0.62) * (node.radius * 0.62)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 export function isInSwampPool(x: number, y: number, state: GameState): boolean {
+  if (isOnBridge(x, y, state)) return false;
   const region = state.activeRegion || 'main';
   for (const node of state.nodes) {
     if ((node.region || 'main') !== region || node.type !== 'swamp_pool' || node.hp <= 0) continue;
@@ -260,9 +347,20 @@ export function getNearbyLavaVent(x: number, y: number, state: GameState): boole
   return false;
 }
 
-export function checkPlayerCollision(x: number, y: number, state: GameState, radius = 18): boolean {
+export function checkPlayerCollision(
+  x: number,
+  y: number,
+  state: GameState,
+  radius = 18,
+  allowShallowSwim = true
+): boolean {
   const region = state.activeRegion || 'main';
-  if (isWaterAt(x, y, region)) return true;
+  const onBridge = isOnBridge(x, y, state);
+  if (!onBridge) {
+    if (allowShallowSwim ? isDeepWaterAt(x, y, region) : isWaterAt(x, y, region)) {
+      return true;
+    }
+  }
 
   for (const node of state.nodes) {
     if ((node.region || 'main') !== region) continue;
@@ -276,19 +374,24 @@ export function checkPlayerCollision(x: number, y: number, state: GameState, rad
       node.type === 'cavern_entrance' ||
       node.type === 'cavern_exit' ||
       node.type === 'swamp_pool' ||
-      node.type === 'lava_vent'
+      node.type === 'lava_vent' ||
+      node.type === 'fishing_spot' ||
+      node.type === 'treasure_buried' ||
+      node.type === 'fresh_pond'
     ) {
       continue;
     }
+    const effectiveRadius =
+      node.type === 'waterfall' ? node.radius * 0.42 : node.type === 'waystone' ? node.radius * 0.55 : node.radius * 0.72;
     const dx = x - node.x;
     const dy = y - node.y;
-    const minDist = radius + node.radius * 0.72;
+    const minDist = radius + effectiveRadius;
     if (dx * dx + dy * dy < minDist * minDist) return true;
   }
 
   if (region === 'main') {
     for (const st of state.structures) {
-      if (st.type === 'farm') continue;
+      if (st.type === 'farm' || st.type === 'bridge') continue;
       const def = STRUCTURES[st.type];
       const halfW = def.width * 0.42;
       const halfH = def.height * 0.36;
@@ -320,21 +423,26 @@ export function canPlaceStructure(
     }
   }
 
-  if (
-    isWaterAt(x, y, 'main') ||
-    isWaterAt(x - def.width / 2, y, 'main') ||
-    isWaterAt(x + def.width / 2, y, 'main') ||
-    isWaterAt(x, y - def.height / 2, 'main') ||
-    isWaterAt(x, y + def.height / 2, 'main')
-  ) {
-    return { valid: false, reason: 'Blocked • Cannot build in ocean' };
+  if (type === 'bridge') {
+    if (isDeepWaterAt(x, y, 'main')) {
+      return { valid: false, reason: 'Blocked • Too deep for Timber Deck' };
+    }
+  } else {
+    if (
+      isWaterAt(x, y, 'main') ||
+      isWaterAt(x - def.width / 2, y, 'main') ||
+      isWaterAt(x + def.width / 2, y, 'main') ||
+      isWaterAt(x, y - def.height / 2, 'main') ||
+      isWaterAt(x, y + def.height / 2, 'main')
+    ) {
+      return { valid: false, reason: 'Blocked • Cannot build in ocean' };
+    }
+    if (isNearStream(x, y)) {
+      return { valid: false, reason: 'Blocked • Cannot build inside stream' };
+    }
   }
 
-  if (isNearStream(x, y)) {
-    return { valid: false, reason: 'Blocked • Cannot build inside stream' };
-  }
-
-  if (type !== 'farm') {
+  if (type !== 'farm' && type !== 'bridge') {
     const pdx = Math.abs(x - state.player.x);
     const pdy = Math.abs(y - state.player.y);
     if (pdx < def.width * 0.48 && pdy < def.height * 0.48) {
@@ -344,6 +452,9 @@ export function canPlaceStructure(
 
   for (const node of state.nodes) {
     if ((node.region || 'main') !== 'main' || node.hp <= 0) continue;
+    if (type === 'bridge' && (node.type === 'swamp_pool' || node.type === 'fresh_pond' || node.type === 'tide_pool')) {
+      continue;
+    }
     const dx = Math.abs(x - node.x);
     const dy = Math.abs(y - node.y);
     if (dx < def.width * 0.5 + node.radius && dy < def.height * 0.5 + node.radius) {
@@ -397,6 +508,48 @@ export function grantXp(
   };
 }
 
+export function getAchievementProgress(def: AchievementDef, state: GameState): number {
+  switch (def.id) {
+    case 'ach_shelter':
+      return Math.max(state.stats.structuresBuilt || 0, state.structures.length);
+    case 'ach_harvester':
+      return state.stats.cropsHarvested || 0;
+    case 'ach_angler':
+      return state.stats.fishCaught || 0;
+    case 'ach_tamer':
+      return state.stats.animalsTamed || 0;
+    case 'ach_hunter':
+      return state.stats.enemiesDefeated || 0;
+    case 'ach_explorer':
+      return state.discoveredZones.length;
+    case 'ach_waystones':
+      return (state.discoveredWaystones || []).length;
+    case 'ach_memory_keeper':
+      return state.clues.filter((c) => c.discovered).length;
+    default:
+      return 0;
+  }
+}
+
+export function evaluateAchievements(state: GameState): {
+  state: GameState;
+  newlyUnlocked: AchievementDef | null;
+} {
+  const unlocked = state.achievementsUnlocked || [];
+  for (const ach of ACHIEVEMENTS) {
+    if (unlocked.includes(ach.id)) continue;
+    if (getAchievementProgress(ach, state) >= ach.target) {
+      const withAch: GameState = {
+        ...state,
+        achievementsUnlocked: [...unlocked, ach.id],
+      };
+      const xpRes = grantXp(withAch, ach.xpReward);
+      return { state: xpRes.state, newlyUnlocked: ach };
+    }
+  }
+  return { state, newlyUnlocked: null };
+}
+
 export function findNearestInteraction(state: GameState): InteractionTarget | null {
   const px = state.player.x;
   const py = state.player.y;
@@ -413,9 +566,11 @@ export function findNearestInteraction(state: GameState): InteractionTarget | nu
     if ((node.region || 'main') !== region) continue;
     if (node.hp <= 0) continue;
     const d = Math.hypot(node.x - px, node.y - py) - node.radius;
-    if (d <= 58) {
+    if (d <= 62) {
       if (node.type === 'oak_tree' || node.type === 'pine_tree') {
         consider(d, { kind: 'node', id: node.id, label: 'Island Tree', actionLabel: 'Chop', icon: 'axe', x: node.x, y: node.y });
+      } else if (node.type === 'palm_tree') {
+        consider(d, { kind: 'node', id: node.id, label: 'Coconut Palm', actionLabel: 'Chop', icon: 'axe', x: node.x, y: node.y });
       } else if (node.type === 'stone_rock') {
         consider(d, { kind: 'node', id: node.id, label: 'Stone Boulder', actionLabel: 'Mine', icon: 'pick', x: node.x, y: node.y });
       } else if (node.type === 'metal_vein') {
@@ -434,6 +589,8 @@ export function findNearestInteraction(state: GameState): InteractionTarget | nu
         consider(d, { kind: 'node', id: node.id, label: 'Expedition Crate', actionLabel: 'Open', icon: 'hand', x: node.x, y: node.y });
       } else if (node.type === 'ancient_chest') {
         consider(d, { kind: 'node', id: node.id, label: 'Ancient Sealed Chest', actionLabel: 'Loot', icon: 'hand', x: node.x, y: node.y });
+      } else if (node.type === 'treasure_buried') {
+        consider(d, { kind: 'node', id: node.id, label: 'Buried Treasure Mound', actionLabel: 'Dig', icon: 'pick', x: node.x, y: node.y });
       } else if (node.type === 'abandoned_camp') {
         consider(d, { kind: 'node', id: node.id, label: 'Abandoned Survival Camp', actionLabel: 'Search', icon: 'hand', x: node.x, y: node.y });
       } else if (node.type === 'lantern_shrine') {
@@ -444,8 +601,23 @@ export function findNearestInteraction(state: GameState): InteractionTarget | nu
         consider(d, { kind: 'node', id: node.id, label: 'Volcanic Magma Vent', actionLabel: 'Harvest', icon: 'pick', x: node.x, y: node.y });
       } else if (node.type === 'tide_pool') {
         consider(d, { kind: 'node', id: node.id, label: 'Coastal Tide Pool', actionLabel: 'Forage', icon: 'water', x: node.x, y: node.y });
+      } else if (node.type === 'fishing_spot') {
+        consider(d, { kind: 'node', id: node.id, label: 'Coastal Fishing Shoal', actionLabel: 'Fish', icon: 'water', x: node.x, y: node.y });
+      } else if (node.type === 'waterfall') {
+        consider(d, { kind: 'node', id: node.id, label: 'Cascade Waterfall', actionLabel: 'Drink', icon: 'water', x: node.x, y: node.y });
       } else if (node.type === 'fresh_pond') {
         consider(d, { kind: 'node', id: node.id, label: 'Freshwater Pond', actionLabel: 'Drink', icon: 'water', x: node.x, y: node.y });
+      } else if (node.type === 'waystone') {
+        const active = (state.discoveredWaystones || []).includes(node.id);
+        consider(d, {
+          kind: 'node',
+          id: node.id,
+          label: node.label || 'Ancient Waystone',
+          actionLabel: active ? 'Travel' : 'Attune',
+          icon: 'book',
+          x: node.x,
+          y: node.y,
+        });
       } else if (node.type === 'cavern_entrance') {
         consider(d, { kind: 'node', id: node.id, label: 'Sunken Vault Cavern', actionLabel: 'Descend', icon: 'book', x: node.x, y: node.y });
       } else if (node.type === 'cavern_exit') {
@@ -464,7 +636,7 @@ export function findNearestInteraction(state: GameState): InteractionTarget | nu
         consider(d, {
           kind: 'node',
           id: node.id,
-          label: 'Coral Beacon Obelisk',
+          label: region === 'emerald_jungle' ? 'Jade Temple Obelisk' : 'Ancient Beacon Obelisk',
           actionLabel: 'Inspect',
           icon: 'book',
           x: node.x,
@@ -533,6 +705,9 @@ export function findNearestInteraction(state: GameState): InteractionTarget | nu
           farm: 'Farm Plot',
           wall: 'Timber Wall',
           watchtower: 'Watchtower',
+          well: 'Stone Well',
+          torch_post: 'Brazier Post',
+          bridge: 'Timber Deck',
         };
         const actionMap: Record<StructureType, string> = {
           campfire: 'Rest',
@@ -542,13 +717,16 @@ export function findNearestInteraction(state: GameState): InteractionTarget | nu
           farm: 'Farm',
           wall: st.hp < st.maxHp ? 'Repair' : 'Check',
           watchtower: 'Scout',
+          well: 'Drink',
+          torch_post: 'Warm Up',
+          bridge: 'Cross',
         };
         consider(d, {
           kind: 'structure',
           id: st.id,
           label: labelMap[st.type],
           actionLabel: actionMap[st.type],
-          icon: 'home',
+          icon: st.type === 'well' ? 'water' : 'home',
           x: st.x,
           y: st.y,
         });
@@ -571,15 +749,24 @@ export function getDiscoveredZoneAt(x: number, y: number, region: RegionId = 'ma
     if (y < 760) return 'Obsidian Ridge';
     return 'Cinder Landing';
   }
+  if (region === 'emerald_jungle') {
+    if (x > 1380) return 'Jade Temple Ruins';
+    if (y < 720 && x > 840) return 'Twin Falls Lagoon';
+    return 'Emerald Canopy';
+  }
   if (region === 'sunken_vault') {
     if (x > 1050) return 'Sealed Crypt Chamber';
     return 'Sunken Vault Caverns';
   }
-  if (y > 1520) return 'Southern Beach';
-  if (y < 710 && x > 1250 && x < 1850) return 'Northern Stone Ruins';
-  if (x > 1650 && y > 950 && y < 1300) return 'Freshwater Pond';
-  if (x < 1050) return 'Western Pine Woods';
-  if (x > 1920 && y < 900) return 'Highland Ore Ridge';
+  if (x > 2580 && y < 1050) return 'Cascade Falls Lagoon';
+  if (x > 2680 && y >= 1050) return 'Tropical Palm Cove';
+  if (x < 1020 && y < 960) return 'Rocky Highlands';
+  if (x < 1080 && y > 1520) return 'Mossy Valley';
+  if (y > 1920) return 'Southern Beach';
+  if (y < 980 && x > 1600 && x < 2350) return 'Northern Stone Ruins';
+  if (x > 2020 && y > 1180 && y < 1560) return 'Freshwater Pond';
+  if (x < 1450) return 'Western Pine Woods';
+  if (x > 2350 && y < 1150) return 'Highland Ore Ridge';
   return 'Base Clearing';
 }
 
@@ -590,4 +777,3 @@ export function buildDiscoveryMilestone(clueTitle: string): MilestoneBanner {
     kind: 'clue',
   };
 }
-

@@ -19,14 +19,20 @@ export type OverlayId =
   | 'shelter'
   | 'voyage';
 
-export type RegionId = 'main' | 'mist_reef' | 'shadow_hollow' | 'ashpeak_isle' | 'sunken_vault';
+export type RegionId =
+  | 'main'
+  | 'mist_reef'
+  | 'shadow_hollow'
+  | 'ashpeak_isle'
+  | 'emerald_jungle'
+  | 'sunken_vault';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
 export type ResolvedGraphicsQuality = 'low' | 'medium' | 'high' | 'ultra';
 export type GraphicsQuality = 'auto' | ResolvedGraphicsQuality;
 
-export type WeatherType = 'clear' | 'mist' | 'storm' | 'ashfall';
+export type WeatherType = 'clear' | 'cloudy' | 'mist' | 'rain' | 'storm' | 'ashfall';
 
 export type ItemCategory = 'resources' | 'food' | 'tools' | 'equipment' | 'seeds';
 
@@ -41,12 +47,18 @@ export type ItemId =
   | 'stew'
   | 'egg'
   | 'wool'
+  | 'coconut'
+  | 'tropical_fish'
+  | 'grilled_fish'
+  | 'jade_shard'
   | 'carrot_seed'
   | 'berry_seed'
   | 'wheat_seed'
   | 'wood_axe'
   | 'stone_axe'
+  | 'steel_axe'
   | 'stone_pickaxe'
+  | 'obsidian_pickaxe'
   | 'wood_spear'
   | 'iron_spear'
   | 'watering_can'
@@ -56,6 +68,8 @@ export type ItemId =
   | 'obsidian'
   | 'obsidian_spear'
   | 'leather_vest'
+  | 'explorer_cloak'
+  | 'obsidian_armor'
   | 'boat_kit';
 
 export interface ItemDef {
@@ -78,6 +92,7 @@ export interface ItemDef {
     lightRadius?: number;
   };
   defenseBonus?: number;
+  weatherProtect?: boolean;
 }
 
 export interface RecipeDef {
@@ -98,7 +113,10 @@ export type StructureType =
   | 'workshop'
   | 'wall'
   | 'watchtower'
-  | 'campfire';
+  | 'campfire'
+  | 'well'
+  | 'torch_post'
+  | 'bridge';
 
 export interface StructureDef {
   type: StructureType;
@@ -122,11 +140,16 @@ export interface PlacedStructure {
 export type ResourceNodeType =
   | 'oak_tree'
   | 'pine_tree'
+  | 'palm_tree'
   | 'stone_rock'
   | 'metal_vein'
   | 'berry_bush'
   | 'herb_patch'
   | 'fresh_pond'
+  | 'waterfall'
+  | 'fishing_spot'
+  | 'waystone'
+  | 'treasure_buried'
   | 'ruin_relic'
   | 'shore_dock'
   | 'driftwood'
@@ -155,6 +178,7 @@ export interface ResourceNode {
   respawnTimer: number;
   clueId?: string;
   bookId?: string;
+  label?: string;
   hitShake: number;
 }
 
@@ -194,9 +218,11 @@ export type EnemySpecies =
   | 'shadow_beast'
   | 'bandit'
   | 'bandit_scout'
-  | 'bandit_brute';
+  | 'bandit_brute'
+  | 'jungle_panther'
+  | 'stone_golem';
 
-export type EnemyAIState = 'patrol' | 'investigate' | 'chase' | 'guard' | 'return';
+export type EnemyAIState = 'patrol' | 'investigate' | 'chase' | 'guard' | 'return' | 'windup';
 
 export interface WorldEnemy {
   id: string;
@@ -214,6 +240,7 @@ export interface WorldEnemy {
   nightOnly?: boolean;
   aggro: boolean;
   attackCooldown: number;
+  windupTimer?: number;
   hitFlash: number;
   respawnTimer: number;
   aiState?: EnemyAIState;
@@ -243,6 +270,23 @@ export interface LearningBook {
   discovered: boolean;
 }
 
+export interface AchievementDef {
+  id: string;
+  title: string;
+  description: string;
+  xpReward: number;
+  target: number;
+  category: 'survival' | 'exploration' | 'combat' | 'craft';
+}
+
+export interface WaystoneDef {
+  id: string;
+  name: string;
+  region: RegionId;
+  x: number;
+  y: number;
+}
+
 export interface SkillLevels {
   gathering: number;
   crafting: number;
@@ -264,6 +308,7 @@ export interface GameSettings {
   largeControls: boolean;
   highContrastMeters: boolean;
   graphicsQuality: GraphicsQuality;
+  showMinimap?: boolean;
 }
 
 export interface FloatingText {
@@ -293,6 +338,11 @@ export interface PlayerState {
   walkPhase: number;
   swingTimer: number;
   hurtFlash: number;
+  jumpTimer?: number;
+  jumpCooldown?: number;
+  isSprinting?: boolean;
+  isSwimming?: boolean;
+  actionKind?: 'chop' | 'mine' | 'attack' | 'interact';
   level: number;
   xp: number;
   xpToNext: number;
@@ -319,10 +369,13 @@ export interface GameState {
   clues: StoryClue[];
   books: LearningBook[];
   discoveredZones: string[];
+  discoveredWaystones?: string[];
+  achievementsUnlocked?: string[];
   boatBuilt: boolean;
   mistReefUnlocked: boolean;
   shadowHollowUnlocked?: boolean;
   ashpeakUnlocked?: boolean;
+  emeraldJungleUnlocked?: boolean;
   sunkenVaultUnlocked?: boolean;
   activeRegion: RegionId;
   scoutTimer: number;
@@ -334,6 +387,10 @@ export interface GameState {
     animalsTamed: number;
     enemiesDefeated: number;
     itemsCrafted: number;
+    fishCaught?: number;
+    chestsLooted?: number;
+    waystonesActivated?: number;
+    structuresBuilt?: number;
   };
   lastSavedAt: string | null;
 }
@@ -341,7 +398,7 @@ export interface GameState {
 export interface MilestoneBanner {
   title: string;
   subtitle: string;
-  kind: 'clue' | 'level' | 'island' | 'book';
+  kind: 'clue' | 'level' | 'island' | 'book' | 'achievement' | 'waystone';
 }
 
 export interface InteractionTarget {

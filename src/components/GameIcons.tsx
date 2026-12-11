@@ -182,6 +182,72 @@ export const ItemIcon: React.FC<{ id: ItemId; className?: string }> = ({ id, cla
           <rect x="14" y="27" width="20" height="4" fill="#607D8B" />
         </svg>
       );
+    case 'coconut':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <circle cx="24" cy="25" r="13" fill="#6D4323" stroke="#361E0C" strokeWidth="2.4" />
+          <path d="M18 16 Q24 12 30 16" fill="none" stroke="#9D683C" strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="21" cy="21" r="2" fill="#3B200E" />
+          <circle cx="27" cy="21" r="2" fill="#3B200E" />
+          <circle cx="24" cy="25" r="2.1" fill="#3B200E" />
+        </svg>
+      );
+    case 'tropical_fish':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <path d="M12 24 C17 14 31 14 37 24 C31 34 17 34 12 24 Z" fill="#29B6F6" stroke="#01579B" strokeWidth="2.3" />
+          <polygon points="13,24 6,17 8,24 6,31" fill="#FFCA28" stroke="#01579B" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M22 17 Q24 24 22 31 M28 17 Q30 24 28 31" stroke="#FFEB3B" strokeWidth="2.2" fill="none" />
+          <circle cx="32" cy="22" r="2" fill="#0B1F2E" />
+        </svg>
+      );
+    case 'grilled_fish':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <path d="M11 25 C17 15 31 15 38 25 C31 35 17 35 11 25 Z" fill="#E68A3E" stroke="#4C2700" strokeWidth="2.3" />
+          <polygon points="12,25 6,18 8,25 6,32" fill="#C46B26" stroke="#4C2700" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M19 20 L23 29 M25 19 L29 29 M31 21 L33 27" stroke="#5D2E0A" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M19 11 Q21 7 19 4 M27 11 Q29 7 27 4" stroke="#FFE0B2" strokeWidth="2" strokeLinecap="round" fill="none" />
+        </svg>
+      );
+    case 'jade_shard':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <polygon points="24,6 37,18 33,39 15,39 11,18" fill="#10B981" stroke="#064E3B" strokeWidth="2.4" strokeLinejoin="round" />
+          <polygon points="24,10 31,19 24,35 17,19" fill="#6EE7B7" opacity="0.85" />
+        </svg>
+      );
+    case 'steel_axe':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <path d="M12 38 L34 14" stroke="#6D3816" strokeWidth="5" strokeLinecap="round" />
+          <path d="M21 10 C31 7 40 14 38 27 L25 22 Z" fill="#E2E8F0" stroke="#1E293B" strokeWidth="2.4" strokeLinejoin="round" />
+          <path d="M34 13 C37 17 37 22 36 25" stroke="#38BDF8" strokeWidth="2" strokeLinecap="round" fill="none" />
+        </svg>
+      );
+    case 'obsidian_pickaxe':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <path d="M12 38 L34 16" stroke="#4A2714" strokeWidth="5" strokeLinecap="round" />
+          <path d="M15 10 Q31 8 40 25 L32 23 Q27 16 17 16 Z" fill="#7C3AED" stroke="#1E0B36" strokeWidth="2.4" strokeLinejoin="round" />
+          <path d="M21 13 Q29 13 34 20" stroke="#DDD6FE" strokeWidth="2" strokeLinecap="round" fill="none" />
+        </svg>
+      );
+    case 'explorer_cloak':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <path d="M17 11 L31 11 L39 38 L9 38 Z" fill="#2E7D32" stroke="#143D18" strokeWidth="2.4" strokeLinejoin="round" />
+          <path d="M17 11 Q24 18 31 11" fill="#8D6E63" stroke="#3E2723" strokeWidth="2" />
+          <circle cx="24" cy="18" r="2.6" fill="#F5B82E" stroke="#3E2723" strokeWidth="1.4" />
+        </svg>
+      );
+    case 'obsidian_armor':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <path d="M13 10 L20 10 L24 16 L28 10 L35 10 L40 19 L35 24 L35 39 L13 39 L13 24 L8 19 Z" fill="#311B4F" stroke="#120721" strokeWidth="2.4" strokeLinejoin="round" />
+          <polygon points="24,19 29,25 24,33 19,25" fill="#10B981" stroke="#A7F3D0" strokeWidth="1.4" />
+        </svg>
+      );
     case 'boat_kit':
       return (
         <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
@@ -249,6 +315,32 @@ export const StructureIcon: React.FC<{ type: StructureType; className?: string }
           <ellipse cx="24" cy="35" rx="14" ry="5" fill="#78909C" stroke="#263238" strokeWidth="2" />
           <path d="M24 11 C31 18 33 27 24 31 C15 27 17 18 24 11 Z" fill="#FF7043" stroke="#BF360C" strokeWidth="2" />
           <path d="M24 18 C28 22 28 28 24 30 C20 28 20 22 24 18 Z" fill="#FFD54F" />
+        </svg>
+      );
+    case 'well':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <ellipse cx="24" cy="32" rx="14" ry="7" fill="#78909C" stroke="#263238" strokeWidth="2.2" />
+          <ellipse cx="24" cy="31" rx="9" ry="4" fill="#29B6F6" stroke="#0277BD" strokeWidth="1.6" />
+          <path d="M13 30 V16 M35 30 V16" stroke="#6D4C41" strokeWidth="3" strokeLinecap="round" />
+          <polygon points="8,17 24,8 40,17" fill="#A05A2C" stroke="#4C2700" strokeWidth="2.2" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'torch_post':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <rect x="21" y="21" width="6" height="20" rx="2" fill="#795548" stroke="#3E2723" strokeWidth="2" />
+          <path d="M24 7 C30 13 30 20 24 23 C18 20 18 13 24 7 Z" fill="#FF9800" stroke="#BF360C" strokeWidth="2" />
+          <path d="M24 12 C27 15 27 19 24 21 C21 19 21 15 24 12 Z" fill="#FFEB3B" />
+        </svg>
+      );
+    case 'bridge':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <rect x="6" y="18" width="36" height="14" rx="2" fill="#A05A2C" stroke="#4C2700" strokeWidth="2.2" />
+          <line x1="14" y1="18" x2="14" y2="32" stroke="#4C2700" strokeWidth="2" />
+          <line x1="24" y1="18" x2="24" y2="32" stroke="#4C2700" strokeWidth="2" />
+          <line x1="34" y1="18" x2="34" y2="32" stroke="#4C2700" strokeWidth="2" />
         </svg>
       );
   }

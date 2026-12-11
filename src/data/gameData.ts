@@ -1,4 +1,5 @@
 import {
+  AchievementDef,
   GameSettings,
   GameState,
   GraphicsQuality,
@@ -12,32 +13,39 @@ import {
   StoryClue,
   StructureDef,
   StructureType,
+  WaystoneDef,
   WorldAnimal,
   WorldEnemy,
 } from '../types/game';
 
-export const WORLD_WIDTH = 3000;
-export const WORLD_HEIGHT = 2100;
-export const ISLAND_MARGIN = 190;
+export const WORLD_WIDTH = 3800;
+export const WORLD_HEIGHT = 2600;
+export const ISLAND_MARGIN = 200;
 
-export const MIST_WORLD_WIDTH = 1700;
-export const MIST_WORLD_HEIGHT = 1250;
+export const MIST_WORLD_WIDTH = 1900;
+export const MIST_WORLD_HEIGHT = 1400;
 export const MIST_MARGIN = 180;
 
-export const SHADOW_WORLD_WIDTH = 2400;
-export const SHADOW_WORLD_HEIGHT = 1750;
+export const SHADOW_WORLD_WIDTH = 2500;
+export const SHADOW_WORLD_HEIGHT = 1850;
 export const SHADOW_MARGIN = 190;
 
-export const ASHPEAK_WORLD_WIDTH = 2300;
-export const ASHPEAK_WORLD_HEIGHT = 1650;
+export const ASHPEAK_WORLD_WIDTH = 2400;
+export const ASHPEAK_WORLD_HEIGHT = 1750;
 export const ASHPEAK_MARGIN = 190;
 
-export const VAULT_WORLD_WIDTH = 1800;
-export const VAULT_WORLD_HEIGHT = 1300;
+export const EMERALD_WORLD_WIDTH = 2400;
+export const EMERALD_WORLD_HEIGHT = 1800;
+export const EMERALD_MARGIN = 190;
+
+export const VAULT_WORLD_WIDTH = 2100;
+export const VAULT_WORLD_HEIGHT = 1500;
 export const VAULT_MARGIN = 170;
 
 export const V1_WORLD_OFFSET_X = 400;
 export const V1_WORLD_OFFSET_Y = 270;
+export const V3_TO_V4_OFFSET_X = 400;
+export const V3_TO_V4_OFFSET_Y = 250;
 
 export const REGION_META: Record<
   RegionId,
@@ -52,45 +60,132 @@ export const REGION_META: Record<
 > = {
   main: {
     name: 'Starter Island',
-    subtitle: 'Base, Woods & Northern Ruins',
+    subtitle: 'Beaches, Jungle, Highlands & Ruins',
     danger: 'Moderate',
-    spawnX: 1520,
-    spawnY: 1650,
-    environmentNote: 'Lush forests, freshwater stream, stone ruins, and bandit outskirts.',
+    spawnX: 1920,
+    spawnY: 2150,
+    environmentNote: 'Sandy shores, tropical palm cove, mountain waterfall, rocky highlands, and ancient ruins.',
   },
   mist_reef: {
     name: 'Mist Reef',
     subtitle: 'Foggy Coral Shoals',
     danger: 'High',
-    spawnX: 465,
-    spawnY: 710,
-    environmentNote: 'Dense coastal sea-fog, reef crystals, marauders, and the Beacon Obelisk.',
+    spawnX: 495,
+    spawnY: 750,
+    environmentNote: 'Dense coastal sea-fog, reef crystals, fishing shoals, marauders, and the Beacon Obelisk.',
   },
   shadow_hollow: {
     name: 'Shadow Hollow',
     subtitle: 'Swamps, Deadwood & Abandoned Town',
     danger: 'Severe',
-    spawnX: 515,
-    spawnY: 1080,
+    spawnX: 525,
+    spawnY: 1090,
     environmentNote: 'Eerie mire, drifting fog, abandoned huts, bandit ambushes, and night stalkers.',
   },
   ashpeak_isle: {
     name: 'Ashpeak Isle',
     subtitle: 'Volcanic Caldera & Obsidian Cliffs',
     danger: 'Extreme',
-    spawnX: 505,
-    spawnY: 990,
+    spawnX: 515,
+    spawnY: 1010,
     environmentNote: 'Smoldering ashfall, glowing magma vents, obsidian ore, and the Bandit Warchief.',
+  },
+  emerald_jungle: {
+    name: 'Emerald Canopy',
+    subtitle: 'Dense Jungle, Twin Waterfalls & Jade Temple',
+    danger: 'Severe',
+    spawnX: 480,
+    spawnY: 960,
+    environmentNote: 'Lush tropical canopy, cascading waterfalls, buried treasures, panthers, and Stone Golems.',
   },
   sunken_vault: {
     name: 'Sunken Vault',
     subtitle: 'Underground Ruins & Crystal Caverns',
     danger: 'Severe',
-    spawnX: 430,
-    spawnY: 650,
-    environmentNote: 'Pitch-dark subterranean passages lit by crystals and ancient sealed vaults.',
+    spawnX: 450,
+    spawnY: 720,
+    environmentNote: 'Subterranean chambers lit by glowing crystals, underground pools, and ancient guardians.',
   },
 };
+
+export const WAYSTONES: WaystoneDef[] = [
+  { id: 'ws_main_base', name: 'Base Clearing Waystone', region: 'main', x: 1790, y: 1410 },
+  { id: 'ws_main_ruins', name: 'Northern Ruins Waystone', region: 'main', x: 1850, y: 780 },
+  { id: 'ws_main_falls', name: 'Cascade Falls Waystone', region: 'main', x: 2790, y: 790 },
+  { id: 'ws_main_valley', name: 'Mossy Valley Waystone', region: 'main', x: 780, y: 1680 },
+  { id: 'ws_mist_obelisk', name: 'Mist Reef Waystone', region: 'mist_reef', x: 640, y: 740 },
+  { id: 'ws_shadow_town', name: 'Hollow Town Waystone', region: 'shadow_hollow', x: 760, y: 950 },
+  { id: 'ws_ashpeak_ridge', name: 'Ashpeak Ridge Waystone', region: 'ashpeak_isle', x: 720, y: 920 },
+  { id: 'ws_emerald_temple', name: 'Jade Temple Waystone', region: 'emerald_jungle', x: 1210, y: 820 },
+  { id: 'ws_vault_gate', name: 'Sunken Crypt Waystone', region: 'sunken_vault', x: 560, y: 720 },
+];
+
+export const ACHIEVEMENTS: AchievementDef[] = [
+  {
+    id: 'ach_shelter',
+    title: 'Island Architect',
+    description: 'Build 3 structures at your Starter Island camp.',
+    xpReward: 50,
+    target: 3,
+    category: 'craft',
+  },
+  {
+    id: 'ach_harvester',
+    title: 'Green Thumb',
+    description: 'Harvest 5 homegrown crops from your farm plots.',
+    xpReward: 45,
+    target: 5,
+    category: 'survival',
+  },
+  {
+    id: 'ach_angler',
+    title: 'Coastal Angler',
+    description: 'Catch 3 tropical fish from island waters.',
+    xpReward: 40,
+    target: 3,
+    category: 'survival',
+  },
+  {
+    id: 'ach_tamer',
+    title: 'Beast Friend',
+    description: 'Tame 3 wild animals across the archipelago.',
+    xpReward: 60,
+    target: 3,
+    category: 'survival',
+  },
+  {
+    id: 'ach_hunter',
+    title: 'Island Defender',
+    description: 'Defeat 10 hostile beasts, bandits, or guardians.',
+    xpReward: 75,
+    target: 10,
+    category: 'combat',
+  },
+  {
+    id: 'ach_explorer',
+    title: 'Master Pathfinder',
+    description: 'Discover 8 distinct zones across the archipelago.',
+    xpReward: 80,
+    target: 8,
+    category: 'exploration',
+  },
+  {
+    id: 'ach_waystones',
+    title: 'Waystone Attuner',
+    description: 'Activate 3 Ancient Waystones for fast travel.',
+    xpReward: 65,
+    target: 3,
+    category: 'exploration',
+  },
+  {
+    id: 'ach_memory_keeper',
+    title: 'Memory Keeper',
+    description: 'Recover all 9 Story Clues across the islands and caves.',
+    xpReward: 150,
+    target: 9,
+    category: 'exploration',
+  },
+];
 
 export function detectDeviceGraphicsTier(): ResolvedGraphicsQuality {
   if (typeof navigator === 'undefined') return 'high';
@@ -116,6 +211,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   largeControls: true,
   highContrastMeters: false,
   graphicsQuality: 'auto',
+  showMinimap: true,
 };
 
 export const ITEMS: Record<ItemId, ItemDef> = {
@@ -123,29 +219,29 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     id: 'wood',
     name: 'Island Wood',
     category: 'resources',
-    description: 'Sturdy timber chopped from island oaks and pines.',
-    usageNote: 'Used in crafting tools, campfires, and base structures.',
+    description: 'Sturdy timber chopped from island oaks, pines, and palms.',
+    usageNote: 'Used in crafting tools, campfires, bridges, and base structures.',
   },
   stone: {
     id: 'stone',
     name: 'Sharp Stone',
     category: 'resources',
-    description: 'Solid granite chunks mined from island boulders.',
-    usageNote: 'Used for axes, pickaxes, campfires, and watchtowers.',
+    description: 'Solid granite chunks mined from island boulders and cliff faces.',
+    usageNote: 'Used for axes, pickaxes, wells, campfires, and watchtowers.',
   },
   metal: {
     id: 'metal',
     name: 'Metal Ore',
     category: 'resources',
     description: 'Dense iron-rich ore found in rocky highland veins.',
-    usageNote: 'Forged into durable gear, watering cans, and boat fittings.',
+    usageNote: 'Forged into durable gear, steel tools, watering cans, and boat fittings.',
   },
   plants: {
     id: 'plants',
     name: 'Wild Herbs',
     category: 'resources',
-    description: 'Fibrous island leaves and calming herbs.',
-    usageNote: 'Used for torches, taming animals, and soothing stews.',
+    description: 'Fibrous island leaves and calming medicinal herbs.',
+    usageNote: 'Used for torches, taming animals, bandages, and soothing stews.',
   },
   berries: {
     id: 'berries',
@@ -191,7 +287,38 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: 'Soft Fleece',
     category: 'resources',
     description: 'Warm wool gathered from a cared-for Meadow Sheep.',
-    usageNote: 'Useful for reinforced gear and boat sails.',
+    usageNote: 'Useful for reinforced cloaks, armor, and boat sails.',
+  },
+  coconut: {
+    id: 'coconut',
+    name: 'Fresh Coconut',
+    category: 'food',
+    description: 'Refreshing coconut dropped from coastal tropical palm trees.',
+    usageNote: 'Crack open to replenish both Thirst (+24) and Hunger (+14).',
+    edible: { hunger: 14, thirst: 24, health: 6, energy: 10 },
+  },
+  tropical_fish: {
+    id: 'tropical_fish',
+    name: 'Reef Fish',
+    category: 'food',
+    description: 'Fresh silver-scaled fish caught from coastal shoals and lagoons.',
+    usageNote: 'Eat raw in a pinch or grill in Crafting for rich healing.',
+    edible: { hunger: 14, health: 4 },
+  },
+  grilled_fish: {
+    id: 'grilled_fish',
+    name: 'Grilled Island Fish',
+    category: 'food',
+    description: 'Crisp herb-seasoned fish roasted over embers.',
+    usageNote: 'Restores +38 Hunger, +22 Health, and +20 Energy.',
+    edible: { hunger: 38, health: 22, energy: 20 },
+  },
+  jade_shard: {
+    id: 'jade_shard',
+    name: 'Ancient Jade Relic',
+    category: 'resources',
+    description: 'Luminous carved jade found in buried caches and overgrown temples.',
+    usageNote: 'Forged at the Workshop into masterwork armor and tools.',
   },
   carrot_seed: {
     id: 'carrot_seed',
@@ -232,6 +359,15 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     equipSlot: 'tool',
     toolPower: { chop: 36, mine: 12, attack: 20 },
   },
+  steel_axe: {
+    id: 'steel_axe',
+    name: 'Tempered Steel Axe',
+    category: 'tools',
+    description: 'Master-forged iron & jade axe that cleaves palms and oaks effortlessly.',
+    usageNote: 'Top-tier chopping power and strong melee cleave.',
+    equipSlot: 'tool',
+    toolPower: { chop: 54, mine: 18, attack: 28 },
+  },
   stone_pickaxe: {
     id: 'stone_pickaxe',
     name: 'Stone Pickaxe',
@@ -240,6 +376,15 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     usageNote: 'Equip to mine boulders and ore efficiently.',
     equipSlot: 'tool',
     toolPower: { chop: 10, mine: 32, attack: 16 },
+  },
+  obsidian_pickaxe: {
+    id: 'obsidian_pickaxe',
+    name: 'Obsidian Pickaxe',
+    category: 'tools',
+    description: 'Volcanic crystal-edged pickaxe capable of shattering dense ore and stone.',
+    usageNote: 'Maximum mining speed for Obsidian, Crystals, and Iron.',
+    equipSlot: 'tool',
+    toolPower: { chop: 14, mine: 56, attack: 24 },
   },
   wood_spear: {
     id: 'wood_spear',
@@ -275,7 +420,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     description: 'Warm glowing torch that pushes back the island darkness at night.',
     usageNote: 'Equip at night to expand your safe light radius.',
     equipSlot: 'tool',
-    toolPower: { chop: 10, mine: 6, attack: 18, lightRadius: 240 },
+    toolPower: { chop: 10, mine: 6, attack: 18, lightRadius: 250 },
   },
   lantern: {
     id: 'lantern',
@@ -284,7 +429,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     description: 'Oil-glass storm lantern built for heavy fog, storms, and underground caves.',
     usageNote: 'Equip to illuminate wide dark caverns and foggy swamps.',
     equipSlot: 'tool',
-    toolPower: { chop: 10, mine: 8, attack: 20, lightRadius: 345 },
+    toolPower: { chop: 10, mine: 8, attack: 20, lightRadius: 360 },
   },
   bandage: {
     id: 'bandage',
@@ -299,25 +444,45 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: 'Volcanic Obsidian',
     category: 'resources',
     description: 'Razor-sharp volcanic glass mined from Ashpeak lava ridges and sunken vaults.',
-    usageNote: 'Forged at your Workshop into deadly Obsidian Spears.',
+    usageNote: 'Forged at your Workshop into deadly Obsidian Spears & Armor.',
   },
   obsidian_spear: {
     id: 'obsidian_spear',
     name: 'Obsidian Spear',
     category: 'tools',
     description: 'Wicked dark-glass spear prized by hunters who brave Ashpeak and Shadow Hollow.',
-    usageNote: 'Highest melee reach damage against elite Bandits and Stalkers.',
+    usageNote: 'Highest melee reach damage against elite Bandits and Golems.',
     equipSlot: 'tool',
-    toolPower: { chop: 14, mine: 14, attack: 66 },
+    toolPower: { chop: 14, mine: 14, attack: 68 },
   },
   leather_vest: {
     id: 'leather_vest',
     name: 'Reinforced Vest',
     category: 'equipment',
     description: 'Sturdy layered explorer vest reinforced with metal plates and fleece.',
-    usageNote: 'Equip to reduce incoming damage from wildlife and night threats.',
+    usageNote: 'Equip to reduce incoming damage by 35%.',
     equipSlot: 'armor',
     defenseBonus: 0.35,
+  },
+  explorer_cloak: {
+    id: 'explorer_cloak',
+    name: 'Stormproof Cloak',
+    category: 'equipment',
+    description: 'Fleece-lined weatherproof expedition cloak stitched with wild herbs.',
+    usageNote: 'Reduces incoming damage by 42% and shields you from storm chill.',
+    equipSlot: 'armor',
+    defenseBonus: 0.42,
+    weatherProtect: true,
+  },
+  obsidian_armor: {
+    id: 'obsidian_armor',
+    name: 'Obsidian Scale Mail',
+    category: 'equipment',
+    description: 'Legendary volcanic plate & jade armor forged for extreme encounters.',
+    usageNote: 'Reduces incoming combat damage by 55% and resists harsh weather.',
+    equipSlot: 'armor',
+    defenseBonus: 0.55,
+    weatherProtect: true,
   },
   boat_kit: {
     id: 'boat_kit',
@@ -403,6 +568,19 @@ export const RECIPES: RecipeDef[] = [
     xpReward: 20,
   },
   {
+    id: 'craft_grilled_fish',
+    outputId: 'grilled_fish',
+    outputQty: 1,
+    category: 'food',
+    description: 'Roast fresh Reef Fish with wild herbs for a savory survival meal.',
+    ingredients: [
+      { itemId: 'tropical_fish', qty: 1 },
+      { itemId: 'plants', qty: 1 },
+      { itemId: 'wood', qty: 1 },
+    ],
+    xpReward: 18,
+  },
+  {
     id: 'craft_carrot_seeds',
     outputId: 'carrot_seed',
     outputQty: 3,
@@ -425,6 +603,34 @@ export const RECIPES: RecipeDef[] = [
     xpReward: 45,
   },
   {
+    id: 'craft_steel_axe',
+    outputId: 'steel_axe',
+    outputQty: 1,
+    category: 'tools',
+    description: 'Tempered steel axe for rapid harvesting of dense jungle timber.',
+    ingredients: [
+      { itemId: 'wood', qty: 4 },
+      { itemId: 'metal', qty: 5 },
+      { itemId: 'stone', qty: 2 },
+    ],
+    requiresWorkshop: true,
+    xpReward: 55,
+  },
+  {
+    id: 'craft_obsidian_pickaxe',
+    outputId: 'obsidian_pickaxe',
+    outputQty: 1,
+    category: 'tools',
+    description: 'Volcanic crystal pickaxe that shatters Obsidian & Crystal veins in seconds.',
+    ingredients: [
+      { itemId: 'obsidian', qty: 3 },
+      { itemId: 'metal', qty: 3 },
+      { itemId: 'wood', qty: 3 },
+    ],
+    requiresWorkshop: true,
+    xpReward: 70,
+  },
+  {
     id: 'craft_vest',
     outputId: 'leather_vest',
     outputQty: 1,
@@ -437,6 +643,34 @@ export const RECIPES: RecipeDef[] = [
     ],
     requiresWorkshop: true,
     xpReward: 45,
+  },
+  {
+    id: 'craft_explorer_cloak',
+    outputId: 'explorer_cloak',
+    outputQty: 1,
+    category: 'camp_gear',
+    description: 'Weatherproof cloak granting 42% defense and storm chill protection.',
+    ingredients: [
+      { itemId: 'wool', qty: 3 },
+      { itemId: 'plants', qty: 4 },
+      { itemId: 'metal', qty: 2 },
+    ],
+    requiresWorkshop: true,
+    xpReward: 60,
+  },
+  {
+    id: 'craft_obsidian_armor',
+    outputId: 'obsidian_armor',
+    outputQty: 1,
+    category: 'camp_gear',
+    description: 'Masterwork volcanic & jade armor granting 55% defense and storm immunity.',
+    ingredients: [
+      { itemId: 'obsidian', qty: 5 },
+      { itemId: 'jade_shard', qty: 2 },
+      { itemId: 'metal', qty: 4 },
+    ],
+    requiresWorkshop: true,
+    xpReward: 110,
   },
   {
     id: 'craft_boat_kit',
@@ -522,7 +756,7 @@ export const STRUCTURES: Record<StructureType, StructureDef> = {
   workshop: {
     type: 'workshop',
     name: 'Workshop',
-    description: 'Crafting forge unlocking Iron Spears, Reinforced Vests, and Boat Kits.',
+    description: 'Crafting forge unlocking Iron & Obsidian gear, Cloaks, and Boat Kits.',
     width: 120,
     height: 98,
     costs: [
@@ -567,7 +801,7 @@ export const STRUCTURES: Record<StructureType, StructureDef> = {
   watchtower: {
     type: 'watchtower',
     name: 'Watchtower',
-    description: 'High timber lookout that illuminates base perimeter at night.',
+    description: 'High timber lookout that illuminates base perimeter and scouts clues.',
     width: 84,
     height: 96,
     costs: [
@@ -575,6 +809,39 @@ export const STRUCTURES: Record<StructureType, StructureDef> = {
       { itemId: 'stone', qty: 6 },
     ],
     xpReward: 50,
+  },
+  well: {
+    type: 'well',
+    name: 'Stone Well',
+    description: 'Deep freshwater well providing instant Thirst & Energy recovery at base.',
+    width: 78,
+    height: 78,
+    costs: [
+      { itemId: 'stone', qty: 12 },
+      { itemId: 'wood', qty: 6 },
+    ],
+    xpReward: 45,
+  },
+  torch_post: {
+    type: 'torch_post',
+    name: 'Brazier Post',
+    description: 'Standing ironwood torch that lights camp trails and wards off night chill.',
+    width: 44,
+    height: 52,
+    costs: [
+      { itemId: 'wood', qty: 4 },
+      { itemId: 'plants', qty: 2 },
+    ],
+    xpReward: 18,
+  },
+  bridge: {
+    type: 'bridge',
+    name: 'Timber Deck',
+    description: 'Walkable wooden deck / pier platform for spanning soggy ground or shore edges.',
+    width: 112,
+    height: 68,
+    costs: [{ itemId: 'wood', qty: 8 }],
+    xpReward: 22,
   },
 };
 
@@ -651,6 +918,15 @@ export const INITIAL_CLUES: StoryClue[] = [
     locationHint: 'Sunken Vault Underground Ruins',
     discovered: false,
   },
+  {
+    id: 'clue_emerald',
+    number: 9,
+    title: 'Emerald Canopy Cartography',
+    summary:
+      'A carved jade tablet hidden at the Jade Temple: charts the safe sea passage home once your memory of the entire archipelago is restored.',
+    locationHint: 'Emerald Canopy Jade Temple',
+    discovered: false,
+  },
 ];
 
 export const INITIAL_BOOKS: LearningBook[] = [
@@ -694,57 +970,111 @@ export const INITIAL_BOOKS: LearningBook[] = [
     locationHint: 'Shadow Hollow or Ashpeak Camp',
     discovered: false,
   },
+  {
+    id: 'book_jungle_craft',
+    title: 'Tropical Survival Almanac',
+    skillKey: 'gathering',
+    bonusText: '+1 Gathering Tier & +75 XP',
+    locationHint: 'Emerald Canopy Waterfall Basin',
+    discovered: false,
+  },
 ];
+
+const OX = V3_TO_V4_OFFSET_X;
+const OY = V3_TO_V4_OFFSET_Y;
 
 export function createExpansionNodes(): ResourceNode[] {
   const extra: ResourceNode[] = [
-    // New coastal driftwood, wreckage crates & tide pools on expanded Starter Island
-    { id: 'drift_1', type: 'driftwood', region: 'main', x: 1210, y: 1715, radius: 22, hp: 20, maxHp: 20, respawnTimer: 0, hitShake: 0 },
-    { id: 'drift_2', type: 'driftwood', region: 'main', x: 1850, y: 1690, radius: 22, hp: 20, maxHp: 20, respawnTimer: 0, hitShake: 0 },
-    { id: 'drift_3', type: 'driftwood', region: 'main', x: 640, y: 1410, radius: 22, hp: 20, maxHp: 20, respawnTimer: 0, hitShake: 0 },
-    { id: 'drift_4', type: 'driftwood', region: 'main', x: 2420, y: 1290, radius: 22, hp: 20, maxHp: 20, respawnTimer: 0, hitShake: 0 },
-    { id: 'crate_1', type: 'supply_crate', region: 'main', x: 1320, y: 1675, radius: 22, hp: 24, maxHp: 24, respawnTimer: 0, hitShake: 0 },
-    { id: 'crate_2', type: 'supply_crate', region: 'main', x: 2330, y: 820, radius: 22, hp: 24, maxHp: 24, respawnTimer: 0, hitShake: 0 },
-    { id: 'crate_3', type: 'supply_crate', region: 'main', x: 615, y: 785, radius: 22, hp: 24, maxHp: 24, respawnTimer: 0, hitShake: 0 },
-    { id: 'tide_1', type: 'tide_pool', region: 'main', x: 1030, y: 1680, radius: 34, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
-    { id: 'tide_2', type: 'tide_pool', region: 'main', x: 2210, y: 1525, radius: 34, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
-    // Additional trees, ore & herbs in outer expanded rings
-    { id: 'tree_exp_0', type: 'oak_tree', region: 'main', x: 2310, y: 1090, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 },
-    { id: 'tree_exp_1', type: 'pine_tree', region: 'main', x: 2260, y: 690, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 },
-    { id: 'tree_exp_2', type: 'pine_tree', region: 'main', x: 560, y: 1120, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 },
-    { id: 'tree_exp_3', type: 'oak_tree', region: 'main', x: 890, y: 1480, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 },
-    { id: 'rock_exp_0', type: 'metal_vein', region: 'main', x: 2180, y: 580, radius: 25, hp: 65, maxHp: 65, respawnTimer: 0, hitShake: 0 },
-    { id: 'rock_exp_1', type: 'stone_rock', region: 'main', x: 730, y: 570, radius: 25, hp: 50, maxHp: 50, respawnTimer: 0, hitShake: 0 },
-    { id: 'flora_exp_0', type: 'berry_bush', region: 'main', x: 2190, y: 1260, radius: 18, hp: 16, maxHp: 16, respawnTimer: 0, hitShake: 0 },
-    { id: 'flora_exp_1', type: 'herb_patch', region: 'main', x: 740, y: 1320, radius: 18, hp: 16, maxHp: 16, respawnTimer: 0, hitShake: 0 },
+    // Coastal driftwood, wreckage crates & tide pools on expanded Starter Island (v4 coords)
+    { id: 'drift_1', type: 'driftwood', region: 'main', x: 1210 + OX, y: 1715 + OY + 160, radius: 22, hp: 20, maxHp: 20, respawnTimer: 0, hitShake: 0 },
+    { id: 'drift_2', type: 'driftwood', region: 'main', x: 1850 + OX, y: 1690 + OY + 160, radius: 22, hp: 20, maxHp: 20, respawnTimer: 0, hitShake: 0 },
+    { id: 'drift_3', type: 'driftwood', region: 'main', x: 640 + OX - 120, y: 1410 + OY + 80, radius: 22, hp: 20, maxHp: 20, respawnTimer: 0, hitShake: 0 },
+    { id: 'drift_4', type: 'driftwood', region: 'main', x: 2420 + OX + 180, y: 1290 + OY, radius: 22, hp: 20, maxHp: 20, respawnTimer: 0, hitShake: 0 },
+    { id: 'crate_1', type: 'supply_crate', region: 'main', x: 1320 + OX, y: 1675 + OY + 140, radius: 22, hp: 24, maxHp: 24, respawnTimer: 0, hitShake: 0 },
+    { id: 'crate_2', type: 'supply_crate', region: 'main', x: 2330 + OX + 120, y: 820 + OY, radius: 22, hp: 24, maxHp: 24, respawnTimer: 0, hitShake: 0 },
+    { id: 'crate_3', type: 'supply_crate', region: 'main', x: 615 + OX - 90, y: 785 + OY - 60, radius: 22, hp: 24, maxHp: 24, respawnTimer: 0, hitShake: 0 },
+    { id: 'tide_1', type: 'tide_pool', region: 'main', x: 1030 + OX - 80, y: 1680 + OY + 160, radius: 34, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'tide_2', type: 'tide_pool', region: 'main', x: 2210 + OX + 160, y: 1525 + OY + 160, radius: 34, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
 
-    // Starter Island Horror Camps, Secret Ruin Cave & Bandit Outposts
-    { id: 'main_cavern_entrance', type: 'cavern_entrance', region: 'main', x: 1445, y: 535, radius: 34, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
-    { id: 'main_camp_west', type: 'abandoned_camp', region: 'main', x: 760, y: 1210, radius: 34, hp: 1, maxHp: 1, respawnTimer: 0, hitShake: 0 },
-    { id: 'main_camp_east', type: 'abandoned_camp', region: 'main', x: 2210, y: 940, radius: 34, hp: 1, maxHp: 1, respawnTimer: 0, hitShake: 0 },
-    { id: 'main_swamp_pool', type: 'swamp_pool', region: 'main', x: 960, y: 1440, radius: 44, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
-    { id: 'main_chest_1', type: 'ancient_chest', region: 'main', x: 1630, y: 520, radius: 24, hp: 1, maxHp: 1, respawnTimer: 0, hitShake: 0 },
+    // Starter Island outer ring trees, ore & herbs
+    { id: 'tree_exp_0', type: 'oak_tree', region: 'main', x: 2310 + OX, y: 1090 + OY, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 },
+    { id: 'tree_exp_1', type: 'pine_tree', region: 'main', x: 2260 + OX, y: 690 + OY, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 },
+    { id: 'tree_exp_2', type: 'pine_tree', region: 'main', x: 560 + OX, y: 1120 + OY, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 },
+    { id: 'tree_exp_3', type: 'oak_tree', region: 'main', x: 890 + OX, y: 1480 + OY, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 },
+    { id: 'rock_exp_0', type: 'metal_vein', region: 'main', x: 2180 + OX, y: 580 + OY, radius: 25, hp: 65, maxHp: 65, respawnTimer: 0, hitShake: 0 },
+    { id: 'rock_exp_1', type: 'stone_rock', region: 'main', x: 730 + OX, y: 570 + OY, radius: 25, hp: 50, maxHp: 50, respawnTimer: 0, hitShake: 0 },
+    { id: 'flora_exp_0', type: 'berry_bush', region: 'main', x: 2190 + OX, y: 1260 + OY, radius: 18, hp: 16, maxHp: 16, respawnTimer: 0, hitShake: 0 },
+    { id: 'flora_exp_1', type: 'herb_patch', region: 'main', x: 740 + OX, y: 1320 + OY, radius: 18, hp: 16, maxHp: 16, respawnTimer: 0, hitShake: 0 },
 
-    // MIST REEF REGION (accessible via Boat Dock once Boat Kit launched)
-    { id: 'mist_dock', type: 'shore_dock', region: 'mist_reef', x: 395, y: 710, radius: 56, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
-    { id: 'mist_pond', type: 'fresh_pond', region: 'mist_reef', x: 960, y: 630, radius: 54, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
-    { id: 'mist_obelisk', type: 'mist_obelisk', region: 'mist_reef', x: 1140, y: 470, radius: 28, hp: 1, maxHp: 1, respawnTimer: 0, clueId: 'clue_beacon', hitShake: 0 },
-    { id: 'mist_crystal_1', type: 'reef_crystal', region: 'mist_reef', x: 1190, y: 690, radius: 26, hp: 70, maxHp: 70, respawnTimer: 0, hitShake: 0 },
-    { id: 'mist_crystal_2', type: 'reef_crystal', region: 'mist_reef', x: 860, y: 410, radius: 26, hp: 70, maxHp: 70, respawnTimer: 0, hitShake: 0 },
-    { id: 'mist_crystal_3', type: 'reef_crystal', region: 'mist_reef', x: 1050, y: 830, radius: 26, hp: 70, maxHp: 70, respawnTimer: 0, hitShake: 0 },
-    { id: 'mist_crate_1', type: 'supply_crate', region: 'mist_reef', x: 560, y: 540, radius: 22, hp: 24, maxHp: 24, respawnTimer: 0, hitShake: 0 },
-    { id: 'mist_crate_2', type: 'supply_crate', region: 'mist_reef', x: 1270, y: 570, radius: 22, hp: 24, maxHp: 24, respawnTimer: 0, hitShake: 0 },
-    { id: 'mist_drift_1', type: 'driftwood', region: 'mist_reef', x: 530, y: 840, radius: 22, hp: 20, maxHp: 20, respawnTimer: 0, hitShake: 0 },
-    { id: 'mist_tide_1', type: 'tide_pool', region: 'mist_reef', x: 740, y: 890, radius: 34, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
-    { id: 'mist_tree_1', type: 'oak_tree', region: 'mist_reef', x: 710, y: 480, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 },
-    { id: 'mist_tree_2', type: 'pine_tree', region: 'mist_reef', x: 890, y: 760, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 },
-    { id: 'mist_bush_1', type: 'berry_bush', region: 'mist_reef', x: 640, y: 630, radius: 18, hp: 16, maxHp: 16, respawnTimer: 0, hitShake: 0 },
-    { id: 'mist_herb_1', type: 'herb_patch', region: 'mist_reef', x: 1060, y: 550, radius: 18, hp: 16, maxHp: 16, respawnTimer: 0, hitShake: 0 },
-    { id: 'mist_camp_1', type: 'abandoned_camp', region: 'mist_reef', x: 790, y: 730, radius: 32, hp: 1, maxHp: 1, respawnTimer: 0, hitShake: 0 },
+    // Starter Island Camps, Secret Ruin Cave & Chests
+    { id: 'main_cavern_entrance', type: 'cavern_entrance', region: 'main', x: 1445 + OX, y: 535 + OY, radius: 34, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'main_camp_west', type: 'abandoned_camp', region: 'main', x: 760 + OX, y: 1210 + OY, radius: 34, hp: 1, maxHp: 1, respawnTimer: 0, hitShake: 0 },
+    { id: 'main_camp_east', type: 'abandoned_camp', region: 'main', x: 2210 + OX, y: 940 + OY, radius: 34, hp: 1, maxHp: 1, respawnTimer: 0, hitShake: 0 },
+    { id: 'main_swamp_pool', type: 'swamp_pool', region: 'main', x: 960 + OX, y: 1440 + OY, radius: 44, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'main_chest_1', type: 'ancient_chest', region: 'main', x: 1630 + OX, y: 520 + OY, radius: 24, hp: 1, maxHp: 1, respawnTimer: 0, hitShake: 0 },
 
-    // SHADOW HOLLOW (Fog-covered Swamp, Dark Pine Forest & Abandoned Settlement)
-    { id: 'shadow_dock', type: 'shore_dock', region: 'shadow_hollow', x: 430, y: 1080, radius: 56, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
-    { id: 'shadow_shrine_1', type: 'lantern_shrine', region: 'shadow_hollow', x: 740, y: 980, radius: 28, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    // V4 MASSIVE WORLD EXPANSION LANDMARKS ON STARTER ISLAND (Waterfalls, Palm Cove, Rocky Highlands, Mossy Valley, Waystones, Fishing!)
+    { id: 'main_waterfall_ne', type: 'waterfall', region: 'main', x: 2820, y: 720, radius: 58, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'main_lake_ne', type: 'fresh_pond', region: 'main', x: 2820, y: 840, radius: 66, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'main_fish_1', type: 'fishing_spot', region: 'main', x: 2875, y: 870, radius: 28, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'main_fish_2', type: 'fishing_spot', region: 'main', x: 1850, y: 2195, radius: 28, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'main_fish_3', type: 'fishing_spot', region: 'main', x: 2980, y: 1920, radius: 28, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+
+    // Tropical Palms along Southern & Southeastern Beaches
+    { id: 'palm_main_1', type: 'palm_tree', region: 'main', x: 1580, y: 2110, radius: 26, hp: 38, maxHp: 38, respawnTimer: 0, hitShake: 0 },
+    { id: 'palm_main_2', type: 'palm_tree', region: 'main', x: 2210, y: 2090, radius: 26, hp: 38, maxHp: 38, respawnTimer: 0, hitShake: 0 },
+    { id: 'palm_main_3', type: 'palm_tree', region: 'main', x: 2740, y: 1920, radius: 26, hp: 38, maxHp: 38, respawnTimer: 0, hitShake: 0 },
+    { id: 'palm_main_4', type: 'palm_tree', region: 'main', x: 2990, y: 1750, radius: 26, hp: 38, maxHp: 38, respawnTimer: 0, hitShake: 0 },
+    { id: 'palm_main_5', type: 'palm_tree', region: 'main', x: 3180, y: 1510, radius: 26, hp: 38, maxHp: 38, respawnTimer: 0, hitShake: 0 },
+    { id: 'palm_main_6', type: 'palm_tree', region: 'main', x: 1120, y: 2040, radius: 26, hp: 38, maxHp: 38, respawnTimer: 0, hitShake: 0 },
+
+    // Southeast Dense Jungle & Hidden Treasure
+    { id: 'jungle_tree_1', type: 'oak_tree', region: 'main', x: 2860, y: 1520, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 },
+    { id: 'jungle_tree_2', type: 'oak_tree', region: 'main', x: 3040, y: 1380, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 },
+    { id: 'jungle_bush_1', type: 'berry_bush', region: 'main', x: 2920, y: 1640, radius: 18, hp: 16, maxHp: 16, respawnTimer: 0, hitShake: 0 },
+    { id: 'jungle_herb_1', type: 'herb_patch', region: 'main', x: 3110, y: 1240, radius: 18, hp: 16, maxHp: 16, respawnTimer: 0, hitShake: 0 },
+    { id: 'jungle_treasure_1', type: 'treasure_buried', region: 'main', x: 3090, y: 1620, radius: 24, hp: 1, maxHp: 1, respawnTimer: 0, hitShake: 0 },
+
+    // Northwest Rocky Highlands & Quarry
+    { id: 'nw_rock_1', type: 'stone_rock', region: 'main', x: 760, y: 690, radius: 26, hp: 50, maxHp: 50, respawnTimer: 0, hitShake: 0 },
+    { id: 'nw_metal_1', type: 'metal_vein', region: 'main', x: 890, y: 610, radius: 26, hp: 65, maxHp: 65, respawnTimer: 0, hitShake: 0 },
+    { id: 'nw_metal_2', type: 'metal_vein', region: 'main', x: 650, y: 860, radius: 26, hp: 65, maxHp: 65, respawnTimer: 0, hitShake: 0 },
+    { id: 'nw_chest_1', type: 'ancient_chest', region: 'main', x: 720, y: 600, radius: 24, hp: 1, maxHp: 1, respawnTimer: 0, hitShake: 0 },
+
+    // Southwest Hidden Mossy Valley
+    { id: 'sw_pond', type: 'fresh_pond', region: 'main', x: 720, y: 1750, radius: 50, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'sw_treasure_1', type: 'treasure_buried', region: 'main', x: 640, y: 1630, radius: 24, hp: 1, maxHp: 1, respawnTimer: 0, hitShake: 0 },
+    { id: 'sw_crate_1', type: 'supply_crate', region: 'main', x: 860, y: 1860, radius: 22, hp: 24, maxHp: 24, respawnTimer: 0, hitShake: 0 },
+
+    // Ancient Fast-Travel Waystones across Starter Island & Outer Regions
+    { id: 'ws_main_base', type: 'waystone', region: 'main', x: 1790, y: 1410, radius: 26, hp: 999, maxHp: 999, respawnTimer: 0, label: 'Base Clearing Waystone', hitShake: 0 },
+    { id: 'ws_main_ruins', type: 'waystone', region: 'main', x: 1850, y: 780, radius: 26, hp: 999, maxHp: 999, respawnTimer: 0, label: 'Northern Ruins Waystone', hitShake: 0 },
+    { id: 'ws_main_falls', type: 'waystone', region: 'main', x: 2790, y: 790, radius: 26, hp: 999, maxHp: 999, respawnTimer: 0, label: 'Cascade Falls Waystone', hitShake: 0 },
+    { id: 'ws_main_valley', type: 'waystone', region: 'main', x: 780, y: 1680, radius: 26, hp: 999, maxHp: 999, respawnTimer: 0, label: 'Mossy Valley Waystone', hitShake: 0 },
+
+    // MIST REEF REGION
+    { id: 'mist_dock', type: 'shore_dock', region: 'mist_reef', x: 425, y: 750, radius: 56, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'ws_mist_obelisk', type: 'waystone', region: 'mist_reef', x: 640, y: 740, radius: 26, hp: 999, maxHp: 999, respawnTimer: 0, label: 'Mist Reef Waystone', hitShake: 0 },
+    { id: 'mist_pond', type: 'fresh_pond', region: 'mist_reef', x: 1020, y: 670, radius: 54, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'mist_fish_1', type: 'fishing_spot', region: 'mist_reef', x: 540, y: 920, radius: 28, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'mist_obelisk', type: 'mist_obelisk', region: 'mist_reef', x: 1210, y: 510, radius: 28, hp: 1, maxHp: 1, respawnTimer: 0, clueId: 'clue_beacon', hitShake: 0 },
+    { id: 'mist_crystal_1', type: 'reef_crystal', region: 'mist_reef', x: 1260, y: 740, radius: 26, hp: 70, maxHp: 70, respawnTimer: 0, hitShake: 0 },
+    { id: 'mist_crystal_2', type: 'reef_crystal', region: 'mist_reef', x: 900, y: 430, radius: 26, hp: 70, maxHp: 70, respawnTimer: 0, hitShake: 0 },
+    { id: 'mist_crystal_3', type: 'reef_crystal', region: 'mist_reef', x: 1110, y: 890, radius: 26, hp: 70, maxHp: 70, respawnTimer: 0, hitShake: 0 },
+    { id: 'mist_crate_1', type: 'supply_crate', region: 'mist_reef', x: 590, y: 560, radius: 22, hp: 24, maxHp: 24, respawnTimer: 0, hitShake: 0 },
+    { id: 'mist_crate_2', type: 'supply_crate', region: 'mist_reef', x: 1350, y: 600, radius: 22, hp: 24, maxHp: 24, respawnTimer: 0, hitShake: 0 },
+    { id: 'mist_drift_1', type: 'driftwood', region: 'mist_reef', x: 560, y: 880, radius: 22, hp: 20, maxHp: 20, respawnTimer: 0, hitShake: 0 },
+    { id: 'mist_tide_1', type: 'tide_pool', region: 'mist_reef', x: 770, y: 940, radius: 34, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'mist_tree_1', type: 'palm_tree', region: 'mist_reef', x: 740, y: 500, radius: 26, hp: 38, maxHp: 38, respawnTimer: 0, hitShake: 0 },
+    { id: 'mist_tree_2', type: 'pine_tree', region: 'mist_reef', x: 930, y: 810, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 },
+    { id: 'mist_bush_1', type: 'berry_bush', region: 'mist_reef', x: 670, y: 660, radius: 18, hp: 16, maxHp: 16, respawnTimer: 0, hitShake: 0 },
+    { id: 'mist_herb_1', type: 'herb_patch', region: 'mist_reef', x: 1120, y: 590, radius: 18, hp: 16, maxHp: 16, respawnTimer: 0, hitShake: 0 },
+    { id: 'mist_camp_1', type: 'abandoned_camp', region: 'mist_reef', x: 830, y: 780, radius: 32, hp: 1, maxHp: 1, respawnTimer: 0, hitShake: 0 },
+
+    // SHADOW HOLLOW
+    { id: 'shadow_dock', type: 'shore_dock', region: 'shadow_hollow', x: 430, y: 1090, radius: 56, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'ws_shadow_town', type: 'waystone', region: 'shadow_hollow', x: 760, y: 950, radius: 26, hp: 999, maxHp: 999, respawnTimer: 0, label: 'Hollow Town Waystone', hitShake: 0 },
+    { id: 'shadow_shrine_1', type: 'lantern_shrine', region: 'shadow_hollow', x: 740, y: 1020, radius: 28, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
     { id: 'shadow_shrine_2', type: 'lantern_shrine', region: 'shadow_hollow', x: 1310, y: 780, radius: 28, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
     { id: 'shadow_pond', type: 'fresh_pond', region: 'shadow_hollow', x: 860, y: 740, radius: 56, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
     { id: 'shadow_swamp_1', type: 'swamp_pool', region: 'shadow_hollow', x: 1120, y: 1160, radius: 56, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
@@ -766,8 +1096,9 @@ export function createExpansionNodes(): ResourceNode[] {
     { id: 'shadow_rock_1', type: 'metal_vein', region: 'shadow_hollow', x: 1180, y: 510, radius: 25, hp: 65, maxHp: 65, respawnTimer: 0, hitShake: 0 },
     { id: 'shadow_rock_2', type: 'stone_rock', region: 'shadow_hollow', x: 1710, y: 540, radius: 25, hp: 50, maxHp: 50, respawnTimer: 0, hitShake: 0 },
 
-    // ASHPEAK VOLCANIC ISLAND (Volcanic Cliffs, Lava Vents, Obsidian & Bandit Stronghold)
-    { id: 'ash_dock', type: 'shore_dock', region: 'ashpeak_isle', x: 430, y: 990, radius: 56, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    // ASHPEAK VOLCANIC ISLAND
+    { id: 'ash_dock', type: 'shore_dock', region: 'ashpeak_isle', x: 430, y: 1010, radius: 56, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'ws_ashpeak_ridge', type: 'waystone', region: 'ashpeak_isle', x: 720, y: 920, radius: 26, hp: 999, maxHp: 999, respawnTimer: 0, label: 'Ashpeak Ridge Waystone', hitShake: 0 },
     { id: 'ash_pond', type: 'fresh_pond', region: 'ashpeak_isle', x: 690, y: 840, radius: 48, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
     { id: 'ash_vent_1', type: 'lava_vent', region: 'ashpeak_isle', x: 1180, y: 740, radius: 44, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
     { id: 'ash_vent_2', type: 'lava_vent', region: 'ashpeak_isle', x: 1410, y: 860, radius: 42, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
@@ -784,18 +1115,41 @@ export function createExpansionNodes(): ResourceNode[] {
     { id: 'ash_tree_1', type: 'pine_tree', region: 'ashpeak_isle', x: 620, y: 740, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 },
     { id: 'ash_herb_1', type: 'herb_patch', region: 'ashpeak_isle', x: 790, y: 690, radius: 18, hp: 16, maxHp: 16, respawnTimer: 0, hitShake: 0 },
 
-    // SUNKEN VAULT (Underground Caverns & Ancient Ruins)
-    { id: 'vault_exit_ladder', type: 'cavern_exit', region: 'sunken_vault', x: 360, y: 650, radius: 36, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
-    { id: 'vault_shrine_1', type: 'lantern_shrine', region: 'sunken_vault', x: 620, y: 620, radius: 28, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
-    { id: 'vault_shrine_2', type: 'lantern_shrine', region: 'sunken_vault', x: 1080, y: 540, radius: 28, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
-    { id: 'vault_pool', type: 'fresh_pond', region: 'sunken_vault', x: 890, y: 750, radius: 52, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
-    { id: 'vault_crystal_1', type: 'reef_crystal', region: 'sunken_vault', x: 740, y: 470, radius: 26, hp: 70, maxHp: 70, respawnTimer: 0, hitShake: 0 },
-    { id: 'vault_crystal_2', type: 'reef_crystal', region: 'sunken_vault', x: 1210, y: 790, radius: 26, hp: 70, maxHp: 70, respawnTimer: 0, hitShake: 0 },
-    { id: 'vault_obsidian_1', type: 'obsidian_vein', region: 'sunken_vault', x: 1120, y: 390, radius: 26, hp: 85, maxHp: 85, respawnTimer: 0, hitShake: 0 },
-    { id: 'vault_metal_1', type: 'metal_vein', region: 'sunken_vault', x: 640, y: 840, radius: 25, hp: 65, maxHp: 65, respawnTimer: 0, hitShake: 0 },
-    { id: 'vault_clue_node', type: 'mist_obelisk', region: 'sunken_vault', x: 1320, y: 560, radius: 28, hp: 1, maxHp: 1, respawnTimer: 0, clueId: 'clue_vault', hitShake: 0 },
-    { id: 'vault_chest_1', type: 'ancient_chest', region: 'sunken_vault', x: 1350, y: 690, radius: 24, hp: 1, maxHp: 1, respawnTimer: 0, hitShake: 0 },
-    { id: 'vault_crate_1', type: 'supply_crate', region: 'sunken_vault', x: 520, y: 510, radius: 22, hp: 24, maxHp: 24, respawnTimer: 0, hitShake: 0 },
+    // EMERALD CANOPY (NEW TROPICAL JUNGLE, WATERFALLS & JADE TEMPLE ISLAND)
+    { id: 'emerald_dock', type: 'shore_dock', region: 'emerald_jungle', x: 390, y: 960, radius: 56, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'ws_emerald_temple', type: 'waystone', region: 'emerald_jungle', x: 1210, y: 820, radius: 26, hp: 999, maxHp: 999, respawnTimer: 0, label: 'Jade Temple Waystone', hitShake: 0 },
+    { id: 'emerald_waterfall_1', type: 'waterfall', region: 'emerald_jungle', x: 1020, y: 500, radius: 58, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'emerald_lagoon', type: 'fresh_pond', region: 'emerald_jungle', x: 1020, y: 640, radius: 68, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'emerald_fish_1', type: 'fishing_spot', region: 'emerald_jungle', x: 1090, y: 660, radius: 28, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'emerald_fish_2', type: 'fishing_spot', region: 'emerald_jungle', x: 540, y: 1120, radius: 28, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'emerald_clue_node', type: 'mist_obelisk', region: 'emerald_jungle', x: 1580, y: 680, radius: 28, hp: 1, maxHp: 1, respawnTimer: 0, clueId: 'clue_emerald', hitShake: 0 },
+    { id: 'emerald_book_node', type: 'ruin_relic', region: 'emerald_jungle', x: 960, y: 780, radius: 24, hp: 1, maxHp: 1, respawnTimer: 0, bookId: 'book_jungle_craft', hitShake: 0 },
+    { id: 'emerald_chest_1', type: 'ancient_chest', region: 'emerald_jungle', x: 1690, y: 860, radius: 24, hp: 1, maxHp: 1, respawnTimer: 0, hitShake: 0 },
+    { id: 'emerald_treasure_1', type: 'treasure_buried', region: 'emerald_jungle', x: 1380, y: 1120, radius: 24, hp: 1, maxHp: 1, respawnTimer: 0, hitShake: 0 },
+    { id: 'emerald_palm_1', type: 'palm_tree', region: 'emerald_jungle', x: 560, y: 840, radius: 26, hp: 38, maxHp: 38, respawnTimer: 0, hitShake: 0 },
+    { id: 'emerald_palm_2', type: 'palm_tree', region: 'emerald_jungle', x: 640, y: 1150, radius: 26, hp: 38, maxHp: 38, respawnTimer: 0, hitShake: 0 },
+    { id: 'emerald_palm_3', type: 'palm_tree', region: 'emerald_jungle', x: 1740, y: 1090, radius: 26, hp: 38, maxHp: 38, respawnTimer: 0, hitShake: 0 },
+    { id: 'emerald_oak_1', type: 'oak_tree', region: 'emerald_jungle', x: 820, y: 920, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 },
+    { id: 'emerald_oak_2', type: 'oak_tree', region: 'emerald_jungle', x: 1340, y: 610, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 },
+    { id: 'emerald_herb_1', type: 'herb_patch', region: 'emerald_jungle', x: 1160, y: 980, radius: 18, hp: 16, maxHp: 16, respawnTimer: 0, hitShake: 0 },
+    { id: 'emerald_bush_1', type: 'berry_bush', region: 'emerald_jungle', x: 760, y: 740, radius: 18, hp: 16, maxHp: 16, respawnTimer: 0, hitShake: 0 },
+    { id: 'emerald_crystal_1', type: 'reef_crystal', region: 'emerald_jungle', x: 1460, y: 540, radius: 26, hp: 70, maxHp: 70, respawnTimer: 0, hitShake: 0 },
+    { id: 'emerald_metal_1', type: 'metal_vein', region: 'emerald_jungle', x: 1610, y: 1020, radius: 25, hp: 65, maxHp: 65, respawnTimer: 0, hitShake: 0 },
+
+    // SUNKEN VAULT (Expanded Underground Caverns)
+    { id: 'vault_exit_ladder', type: 'cavern_exit', region: 'sunken_vault', x: 370, y: 720, radius: 36, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'ws_vault_gate', type: 'waystone', region: 'sunken_vault', x: 560, y: 720, radius: 26, hp: 999, maxHp: 999, respawnTimer: 0, label: 'Sunken Crypt Waystone', hitShake: 0 },
+    { id: 'vault_shrine_1', type: 'lantern_shrine', region: 'sunken_vault', x: 670, y: 690, radius: 28, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'vault_shrine_2', type: 'lantern_shrine', region: 'sunken_vault', x: 1190, y: 600, radius: 28, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'vault_pool', type: 'fresh_pond', region: 'sunken_vault', x: 960, y: 830, radius: 52, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'vault_crystal_1', type: 'reef_crystal', region: 'sunken_vault', x: 800, y: 520, radius: 26, hp: 70, maxHp: 70, respawnTimer: 0, hitShake: 0 },
+    { id: 'vault_crystal_2', type: 'reef_crystal', region: 'sunken_vault', x: 1310, y: 890, radius: 26, hp: 70, maxHp: 70, respawnTimer: 0, hitShake: 0 },
+    { id: 'vault_obsidian_1', type: 'obsidian_vein', region: 'sunken_vault', x: 1220, y: 440, radius: 26, hp: 85, maxHp: 85, respawnTimer: 0, hitShake: 0 },
+    { id: 'vault_metal_1', type: 'metal_vein', region: 'sunken_vault', x: 700, y: 920, radius: 25, hp: 65, maxHp: 65, respawnTimer: 0, hitShake: 0 },
+    { id: 'vault_clue_node', type: 'mist_obelisk', region: 'sunken_vault', x: 1470, y: 630, radius: 28, hp: 1, maxHp: 1, respawnTimer: 0, clueId: 'clue_vault', hitShake: 0 },
+    { id: 'vault_chest_1', type: 'ancient_chest', region: 'sunken_vault', x: 1520, y: 780, radius: 24, hp: 1, maxHp: 1, respawnTimer: 0, hitShake: 0 },
+    { id: 'vault_treasure_1', type: 'treasure_buried', region: 'sunken_vault', x: 1120, y: 980, radius: 24, hp: 1, maxHp: 1, respawnTimer: 0, hitShake: 0 },
+    { id: 'vault_crate_1', type: 'supply_crate', region: 'sunken_vault', x: 550, y: 550, radius: 22, hp: 24, maxHp: 24, respawnTimer: 0, hitShake: 0 },
   ];
   return extra;
 }
@@ -803,20 +1157,20 @@ export function createExpansionNodes(): ResourceNode[] {
 function createInitialNodes(): ResourceNode[] {
   const nodes: ResourceNode[] = [
     // Freshwater pond near base
-    { id: 'pond_1', type: 'fresh_pond', region: 'main', x: 1760, y: 1110, radius: 68, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'pond_1', type: 'fresh_pond', region: 'main', x: 1760 + OX, y: 1110 + OY, radius: 68, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
     // Southern Shore Dock
-    { id: 'dock_1', type: 'shore_dock', region: 'main', x: 1520, y: 1720, radius: 58, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
+    { id: 'dock_1', type: 'shore_dock', region: 'main', x: 1920, y: 2240, radius: 58, hp: 999, maxHp: 999, respawnTimer: 0, hitShake: 0 },
     // Story Clues & Learning Books around island
-    { id: 'relic_compass', type: 'ruin_relic', region: 'main', x: 1875, y: 1010, radius: 24, hp: 1, maxHp: 1, respawnTimer: 0, clueId: 'clue_compass', hitShake: 0 },
-    { id: 'relic_manifest', type: 'ruin_relic', region: 'main', x: 870, y: 1250, radius: 24, hp: 1, maxHp: 1, respawnTimer: 0, clueId: 'clue_manifest', hitShake: 0 },
-    { id: 'relic_carving', type: 'ruin_relic', region: 'main', x: 1540, y: 550, radius: 28, hp: 1, maxHp: 1, respawnTimer: 0, clueId: 'clue_carving', hitShake: 0 },
-    { id: 'book_node_1', type: 'ruin_relic', region: 'main', x: 2110, y: 960, radius: 22, hp: 1, maxHp: 1, respawnTimer: 0, bookId: 'book_woodcraft', hitShake: 0 },
-    { id: 'book_node_2', type: 'ruin_relic', region: 'main', x: 1895, y: 1230, radius: 22, hp: 1, maxHp: 1, respawnTimer: 0, bookId: 'book_botany', hitShake: 0 },
-    { id: 'book_node_3', type: 'ruin_relic', region: 'main', x: 820, y: 1470, radius: 22, hp: 1, maxHp: 1, respawnTimer: 0, bookId: 'book_shipwright', hitShake: 0 },
-    { id: 'book_node_4', type: 'ruin_relic', region: 'main', x: 1670, y: 590, radius: 22, hp: 1, maxHp: 1, respawnTimer: 0, bookId: 'book_sentinel', hitShake: 0 },
+    { id: 'relic_compass', type: 'ruin_relic', region: 'main', x: 1875 + OX, y: 1010 + OY, radius: 24, hp: 1, maxHp: 1, respawnTimer: 0, clueId: 'clue_compass', hitShake: 0 },
+    { id: 'relic_manifest', type: 'ruin_relic', region: 'main', x: 870 + OX, y: 1250 + OY, radius: 24, hp: 1, maxHp: 1, respawnTimer: 0, clueId: 'clue_manifest', hitShake: 0 },
+    { id: 'relic_carving', type: 'ruin_relic', region: 'main', x: 1540 + OX, y: 550 + OY, radius: 28, hp: 1, maxHp: 1, respawnTimer: 0, clueId: 'clue_carving', hitShake: 0 },
+    { id: 'book_node_1', type: 'ruin_relic', region: 'main', x: 2110 + OX, y: 960 + OY, radius: 22, hp: 1, maxHp: 1, respawnTimer: 0, bookId: 'book_woodcraft', hitShake: 0 },
+    { id: 'book_node_2', type: 'ruin_relic', region: 'main', x: 1895 + OX, y: 1230 + OY, radius: 22, hp: 1, maxHp: 1, respawnTimer: 0, bookId: 'book_botany', hitShake: 0 },
+    { id: 'book_node_3', type: 'ruin_relic', region: 'main', x: 820 + OX, y: 1470 + OY, radius: 22, hp: 1, maxHp: 1, respawnTimer: 0, bookId: 'book_shipwright', hitShake: 0 },
+    { id: 'book_node_4', type: 'ruin_relic', region: 'main', x: 1670 + OX, y: 590 + OY, radius: 22, hp: 1, maxHp: 1, respawnTimer: 0, bookId: 'book_sentinel', hitShake: 0 },
   ];
 
-  // Trees around clearing & forests (shifted to expanded world)
+  // Trees around clearing & forests
   const treeCoords: [number, number, 'oak_tree' | 'pine_tree'][] = [
     [1220, 1010, 'oak_tree'],
     [1160, 1130, 'pine_tree'],
@@ -839,7 +1193,7 @@ function createInitialNodes(): ResourceNode[] {
     [2210, 730, 'oak_tree'],
   ];
   treeCoords.forEach(([x, y, type], i) => {
-    nodes.push({ id: `tree_${i}`, type, region: 'main', x, y, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 });
+    nodes.push({ id: `tree_${i}`, type, region: 'main', x: x + OX, y: y + OY, radius: 28, hp: 45, maxHp: 45, respawnTimer: 0, hitShake: 0 });
   });
 
   // Stone boulders & Metal ore veins
@@ -861,8 +1215,8 @@ function createInitialNodes(): ResourceNode[] {
       id: `rock_${i}`,
       type,
       region: 'main',
-      x,
-      y,
+      x: x + OX,
+      y: y + OY,
       radius: 25,
       hp: type === 'metal_vein' ? 65 : 50,
       maxHp: type === 'metal_vein' ? 65 : 50,
@@ -885,7 +1239,7 @@ function createInitialNodes(): ResourceNode[] {
     [1620, 750, 'herb_patch'],
   ];
   floraCoords.forEach(([x, y, type], i) => {
-    nodes.push({ id: `flora_${i}`, type, region: 'main', x, y, radius: 18, hp: 16, maxHp: 16, respawnTimer: 0, hitShake: 0 });
+    nodes.push({ id: `flora_${i}`, type, region: 'main', x: x + OX, y: y + OY, radius: 18, hp: 16, maxHp: 16, respawnTimer: 0, hitShake: 0 });
   });
 
   nodes.push(...createExpansionNodes());
@@ -899,8 +1253,8 @@ export function createExpansionAnimals(): WorldAnimal[] {
       species: 'rabbit',
       name: 'Reef Rabbit',
       region: 'mist_reef',
-      x: 780,
-      y: 620,
+      x: 820,
+      y: 660,
       vx: 0,
       vy: 0,
       tamed: false,
@@ -909,6 +1263,22 @@ export function createExpansionAnimals(): WorldAnimal[] {
       produceReady: false,
       produceTimer: 18,
       moveTimer: 1.4,
+    },
+    {
+      id: 'animal_hen_emerald',
+      species: 'hen',
+      name: 'Jungle Fowl',
+      region: 'emerald_jungle',
+      x: 880,
+      y: 860,
+      vx: 0,
+      vy: 0,
+      tamed: false,
+      hunger: 75,
+      happy: false,
+      produceReady: false,
+      produceTimer: 18,
+      moveTimer: 1.6,
     },
   ];
 }
@@ -920,8 +1290,8 @@ function createInitialAnimals(): WorldAnimal[] {
       species: 'hen',
       name: 'Island Hen',
       region: 'main',
-      x: 1585,
-      y: 1185,
+      x: 1585 + OX,
+      y: 1185 + OY,
       vx: 0,
       vy: 0,
       tamed: true,
@@ -936,8 +1306,8 @@ function createInitialAnimals(): WorldAnimal[] {
       species: 'sheep',
       name: 'Meadow Sheep',
       region: 'main',
-      x: 1420,
-      y: 1310,
+      x: 1420 + OX,
+      y: 1310 + OY,
       vx: 0,
       vy: 0,
       tamed: false,
@@ -952,8 +1322,8 @@ function createInitialAnimals(): WorldAnimal[] {
       species: 'rabbit',
       name: 'Sandy Rabbit',
       region: 'main',
-      x: 1920,
-      y: 1290,
+      x: 1920 + OX,
+      y: 1290 + OY,
       vx: 0,
       vy: 0,
       tamed: false,
@@ -968,8 +1338,8 @@ function createInitialAnimals(): WorldAnimal[] {
       species: 'sheep',
       name: 'Highland Sheep',
       region: 'main',
-      x: 1080,
-      y: 950,
+      x: 1080 + OX,
+      y: 950 + OY,
       vx: 0,
       vy: 0,
       tamed: false,
@@ -990,10 +1360,10 @@ export function createExpansionEnemies(): WorldEnemy[] {
       species: 'goblin',
       name: 'Reef Marauder',
       region: 'mist_reef',
-      x: 1090,
-      y: 590,
-      homeX: 1090,
-      homeY: 590,
+      x: 1130,
+      y: 620,
+      homeX: 1130,
+      homeY: 620,
       hp: 90,
       maxHp: 90,
       damage: 16,
@@ -1009,10 +1379,10 @@ export function createExpansionEnemies(): WorldEnemy[] {
       species: 'shadow_beast',
       name: 'Reef Stalker',
       region: 'mist_reef',
-      x: 980,
-      y: 480,
-      homeX: 980,
-      homeY: 480,
+      x: 1020,
+      y: 520,
+      homeX: 1020,
+      homeY: 520,
       hp: 105,
       maxHp: 105,
       damage: 20,
@@ -1023,18 +1393,18 @@ export function createExpansionEnemies(): WorldEnemy[] {
       hitFlash: 0,
       respawnTimer: 0,
       aiState: 'patrol',
-      patrolPoints: [[980, 480], [1160, 560], [920, 740]],
+      patrolPoints: [[1020, 520], [1220, 600], [960, 780]],
     },
-    // Starter Island Bandit Patrols & Camp Raiders (added alongside preserved wolves/goblin/bear/shadow)
+    // Starter Island Bandit Patrols & Ruins Golem
     {
       id: 'bandit_main_west_1',
       species: 'bandit',
       name: 'Forest Bandit',
       region: 'main',
-      x: 820,
-      y: 1180,
-      homeX: 820,
-      homeY: 1180,
+      x: 820 + OX,
+      y: 1180 + OY,
+      homeX: 820 + OX,
+      homeY: 1180 + OY,
       hp: 75,
       maxHp: 75,
       damage: 14,
@@ -1044,7 +1414,7 @@ export function createExpansionEnemies(): WorldEnemy[] {
       hitFlash: 0,
       respawnTimer: 0,
       aiState: 'patrol',
-      patrolPoints: [[820, 1180], [980, 1340], [720, 1320]],
+      patrolPoints: [[820 + OX, 1180 + OY], [980 + OX, 1340 + OY], [720 + OX, 1320 + OY]],
       isLeader: true,
     },
     {
@@ -1052,10 +1422,10 @@ export function createExpansionEnemies(): WorldEnemy[] {
       species: 'bandit_scout',
       name: 'Bandit Lookout',
       region: 'main',
-      x: 780,
-      y: 1260,
-      homeX: 780,
-      homeY: 1260,
+      x: 780 + OX,
+      y: 1260 + OY,
+      homeX: 780 + OX,
+      homeY: 1260 + OY,
       hp: 60,
       maxHp: 60,
       damage: 12,
@@ -1065,17 +1435,17 @@ export function createExpansionEnemies(): WorldEnemy[] {
       hitFlash: 0,
       respawnTimer: 0,
       aiState: 'patrol',
-      patrolPoints: [[780, 1260], [1040, 1220], [880, 1060]],
+      patrolPoints: [[780 + OX, 1260 + OY], [1040 + OX, 1220 + OY], [880 + OX, 1060 + OY]],
     },
     {
       id: 'bandit_main_east_1',
       species: 'bandit',
       name: 'Highland Raider',
       region: 'main',
-      x: 2150,
-      y: 940,
-      homeX: 2150,
-      homeY: 940,
+      x: 2150 + OX,
+      y: 940 + OY,
+      homeX: 2150 + OX,
+      homeY: 940 + OY,
       hp: 82,
       maxHp: 82,
       damage: 15,
@@ -1085,17 +1455,17 @@ export function createExpansionEnemies(): WorldEnemy[] {
       hitFlash: 0,
       respawnTimer: 0,
       aiState: 'patrol',
-      patrolPoints: [[2150, 940], [2020, 1140], [2280, 1080]],
+      patrolPoints: [[2150 + OX, 940 + OY], [2020 + OX, 1140 + OY], [2280 + OX, 1080 + OY]],
     },
     {
       id: 'bandit_main_ruins_brute',
       species: 'bandit_brute',
       name: 'Ruins Enforcer',
       region: 'main',
-      x: 1620,
-      y: 575,
-      homeX: 1620,
-      homeY: 575,
+      x: 1620 + OX,
+      y: 575 + OY,
+      homeX: 1620 + OX,
+      homeY: 575 + OY,
       hp: 115,
       maxHp: 115,
       damage: 19,
@@ -1112,10 +1482,10 @@ export function createExpansionEnemies(): WorldEnemy[] {
       species: 'bandit_scout',
       name: 'Night Cutthroat',
       region: 'main',
-      x: 1240,
-      y: 1470,
-      homeX: 1240,
-      homeY: 1470,
+      x: 1240 + OX,
+      y: 1470 + OY,
+      homeX: 1240 + OX,
+      homeY: 1470 + OY,
       hp: 70,
       maxHp: 70,
       damage: 16,
@@ -1126,7 +1496,47 @@ export function createExpansionEnemies(): WorldEnemy[] {
       hitFlash: 0,
       respawnTimer: 0,
       aiState: 'patrol',
-      patrolPoints: [[1240, 1470], [1460, 1450], [1660, 1390]],
+      patrolPoints: [[1240 + OX, 1470 + OY], [1460 + OX, 1450 + OY], [1660 + OX, 1390 + OY]],
+    },
+    {
+      id: 'panther_main_jungle',
+      species: 'jungle_panther',
+      name: 'Jungle Panther',
+      region: 'main',
+      x: 2940,
+      y: 1560,
+      homeX: 2940,
+      homeY: 1560,
+      hp: 100,
+      maxHp: 100,
+      damage: 19,
+      speed: 126,
+      aggro: false,
+      attackCooldown: 0,
+      hitFlash: 0,
+      respawnTimer: 0,
+      aiState: 'patrol',
+      patrolPoints: [[2940, 1560], [3120, 1420], [2860, 1740]],
+    },
+    {
+      id: 'golem_main_nw',
+      species: 'stone_golem',
+      name: 'Highland Golem',
+      region: 'main',
+      x: 820,
+      y: 660,
+      homeX: 820,
+      homeY: 660,
+      hp: 155,
+      maxHp: 155,
+      damage: 24,
+      speed: 74,
+      aggro: false,
+      attackCooldown: 0,
+      hitFlash: 0,
+      respawnTimer: 0,
+      aiState: 'guard',
+      isLeader: true,
     },
     // Mist Reef Bandit Raider
     {
@@ -1134,10 +1544,10 @@ export function createExpansionEnemies(): WorldEnemy[] {
       species: 'bandit',
       name: 'Reef Buccaneer',
       region: 'mist_reef',
-      x: 820,
-      y: 720,
-      homeX: 820,
-      homeY: 720,
+      x: 860,
+      y: 760,
+      homeX: 860,
+      homeY: 760,
       hp: 85,
       maxHp: 85,
       damage: 15,
@@ -1147,7 +1557,7 @@ export function createExpansionEnemies(): WorldEnemy[] {
       hitFlash: 0,
       respawnTimer: 0,
       aiState: 'patrol',
-      patrolPoints: [[820, 720], [660, 580], [920, 560]],
+      patrolPoints: [[860, 760], [690, 610], [960, 590]],
     },
     // Shadow Hollow Bandits & Horrors
     {
@@ -1291,16 +1701,77 @@ export function createExpansionEnemies(): WorldEnemy[] {
       aiState: 'guard',
       isLeader: true,
     },
+    // Emerald Canopy Jungle Predators & Temple Guardian
+    {
+      id: 'panther_emerald_1',
+      species: 'jungle_panther',
+      name: 'Emerald Stalker',
+      region: 'emerald_jungle',
+      x: 920,
+      y: 950,
+      homeX: 920,
+      homeY: 950,
+      hp: 115,
+      maxHp: 115,
+      damage: 21,
+      speed: 128,
+      aggro: false,
+      attackCooldown: 0,
+      hitFlash: 0,
+      respawnTimer: 0,
+      aiState: 'patrol',
+      patrolPoints: [[920, 950], [1160, 1040], [840, 1140]],
+    },
+    {
+      id: 'bandit_emerald_1',
+      species: 'bandit_scout',
+      name: 'Relic Poacher',
+      region: 'emerald_jungle',
+      x: 1320,
+      y: 880,
+      homeX: 1320,
+      homeY: 880,
+      hp: 95,
+      maxHp: 95,
+      damage: 17,
+      speed: 112,
+      aggro: false,
+      attackCooldown: 0,
+      hitFlash: 0,
+      respawnTimer: 0,
+      aiState: 'patrol',
+      patrolPoints: [[1320, 880], [1500, 820], [1420, 1020]],
+    },
+    {
+      id: 'golem_emerald_temple',
+      species: 'stone_golem',
+      name: 'Jade Temple Sentinel',
+      region: 'emerald_jungle',
+      x: 1560,
+      y: 740,
+      homeX: 1560,
+      homeY: 740,
+      hp: 180,
+      maxHp: 180,
+      damage: 26,
+      speed: 78,
+      aggro: false,
+      attackCooldown: 0,
+      hitFlash: 0,
+      respawnTimer: 0,
+      aiState: 'guard',
+      isLeader: true,
+    },
     // Sunken Vault Underground Guardians
     {
       id: 'bandit_vault_1',
       species: 'bandit',
       name: 'Vault Looter',
       region: 'sunken_vault',
-      x: 760,
-      y: 610,
-      homeX: 760,
-      homeY: 610,
+      x: 820,
+      y: 670,
+      homeX: 820,
+      homeY: 670,
       hp: 105,
       maxHp: 105,
       damage: 18,
@@ -1310,17 +1781,17 @@ export function createExpansionEnemies(): WorldEnemy[] {
       hitFlash: 0,
       respawnTimer: 0,
       aiState: 'patrol',
-      patrolPoints: [[760, 610], [920, 520], [980, 740]],
+      patrolPoints: [[820, 670], [1000, 580], [1060, 820]],
     },
     {
       id: 'enemy_vault_shadow',
       species: 'shadow_beast',
       name: 'Vault Shadow',
       region: 'sunken_vault',
-      x: 1210,
-      y: 620,
-      homeX: 1210,
-      homeY: 620,
+      x: 1320,
+      y: 680,
+      homeX: 1320,
+      homeY: 680,
       hp: 135,
       maxHp: 135,
       damage: 22,
@@ -1330,6 +1801,26 @@ export function createExpansionEnemies(): WorldEnemy[] {
       hitFlash: 0,
       respawnTimer: 0,
       aiState: 'guard',
+    },
+    {
+      id: 'golem_vault_crypt',
+      species: 'stone_golem',
+      name: 'Crypt Warden',
+      region: 'sunken_vault',
+      x: 1410,
+      y: 630,
+      homeX: 1410,
+      homeY: 630,
+      hp: 175,
+      maxHp: 175,
+      damage: 25,
+      speed: 76,
+      aggro: false,
+      attackCooldown: 0,
+      hitFlash: 0,
+      respawnTimer: 0,
+      aiState: 'guard',
+      isLeader: true,
     },
   ];
 }
@@ -1341,10 +1832,10 @@ function createInitialEnemies(): WorldEnemy[] {
       species: 'wolf',
       name: 'Wild Wolf',
       region: 'main',
-      x: 960,
-      y: 830,
-      homeX: 960,
-      homeY: 830,
+      x: 960 + OX,
+      y: 830 + OY,
+      homeX: 960 + OX,
+      homeY: 830 + OY,
       hp: 55,
       maxHp: 55,
       damage: 11,
@@ -1359,10 +1850,10 @@ function createInitialEnemies(): WorldEnemy[] {
       species: 'wolf',
       name: 'Forest Wolf',
       region: 'main',
-      x: 2090,
-      y: 930,
-      homeX: 2090,
-      homeY: 930,
+      x: 2090 + OX,
+      y: 930 + OY,
+      homeX: 2090 + OX,
+      homeY: 930 + OY,
       hp: 55,
       maxHp: 55,
       damage: 11,
@@ -1377,10 +1868,10 @@ function createInitialEnemies(): WorldEnemy[] {
       species: 'goblin',
       name: 'Ruin Goblin',
       region: 'main',
-      x: 1580,
-      y: 650,
-      homeX: 1580,
-      homeY: 650,
+      x: 1580 + OX,
+      y: 650 + OY,
+      homeX: 1580 + OX,
+      homeY: 650 + OY,
       hp: 80,
       maxHp: 80,
       damage: 15,
@@ -1395,10 +1886,10 @@ function createInitialEnemies(): WorldEnemy[] {
       species: 'bear',
       name: 'Ridge Bear',
       region: 'main',
-      x: 1980,
-      y: 680,
-      homeX: 1980,
-      homeY: 680,
+      x: 1980 + OX,
+      y: 680 + OY,
+      homeX: 1980 + OX,
+      homeY: 680 + OY,
       hp: 110,
       maxHp: 110,
       damage: 20,
@@ -1413,10 +1904,10 @@ function createInitialEnemies(): WorldEnemy[] {
       species: 'shadow_beast',
       name: 'Night Stalker',
       region: 'main',
-      x: 1320,
-      y: 790,
-      homeX: 1320,
-      homeY: 790,
+      x: 1320 + OX,
+      y: 790 + OY,
+      homeX: 1320 + OX,
+      homeY: 790 + OY,
       hp: 95,
       maxHp: 95,
       damage: 18,
@@ -1439,6 +1930,8 @@ export function getRegionBounds(region: RegionId) {
       return { width: SHADOW_WORLD_WIDTH, height: SHADOW_WORLD_HEIGHT };
     case 'ashpeak_isle':
       return { width: ASHPEAK_WORLD_WIDTH, height: ASHPEAK_WORLD_HEIGHT };
+    case 'emerald_jungle':
+      return { width: EMERALD_WORLD_WIDTH, height: EMERALD_WORLD_HEIGHT };
     case 'sunken_vault':
       return { width: VAULT_WORLD_WIDTH, height: VAULT_WORLD_HEIGHT };
     default:
@@ -1458,12 +1951,18 @@ export function createNewGameState(): GameState {
     stew: 0,
     egg: 0,
     wool: 0,
+    coconut: 0,
+    tropical_fish: 0,
+    grilled_fish: 0,
+    jade_shard: 0,
     carrot_seed: 3,
     berry_seed: 2,
     wheat_seed: 2,
     wood_axe: 1,
     stone_axe: 0,
+    steel_axe: 0,
     stone_pickaxe: 0,
+    obsidian_pickaxe: 0,
     wood_spear: 1,
     iron_spear: 0,
     watering_can: 1,
@@ -1473,13 +1972,15 @@ export function createNewGameState(): GameState {
     obsidian: 0,
     obsidian_spear: 0,
     leather_vest: 0,
+    explorer_cloak: 0,
+    obsidian_armor: 0,
     boat_kit: 0,
   };
 
   return {
-    version: 3,
+    version: 4,
     day: 1,
-    timeOfDay: 0.25, // Start at bright Noon
+    timeOfDay: 0.25,
     meters: {
       health: 100,
       hunger: 88,
@@ -1487,13 +1988,17 @@ export function createNewGameState(): GameState {
       energy: 95,
     },
     player: {
-      x: 1490,
-      y: 1190,
+      x: 1890,
+      y: 1440,
       facingX: 0,
       facingY: 1,
       walkPhase: 0,
       swingTimer: 0,
       hurtFlash: 0,
+      jumpTimer: 0,
+      jumpCooldown: 0,
+      isSprinting: false,
+      isSwimming: false,
       level: 1,
       xp: 15,
       xpToNext: 100,
@@ -1511,7 +2016,7 @@ export function createNewGameState(): GameState {
       combat: 1,
     },
     structures: [
-      { id: 'starter_campfire', type: 'campfire', x: 1530, y: 1135, hp: 100, maxHp: 100 },
+      { id: 'starter_campfire', type: 'campfire', x: 1930, y: 1385, hp: 100, maxHp: 100 },
     ],
     nodes: createInitialNodes(),
     plots: [
@@ -1524,10 +2029,13 @@ export function createNewGameState(): GameState {
     clues: INITIAL_CLUES.map((c) => ({ ...c })),
     books: INITIAL_BOOKS.map((b) => ({ ...b })),
     discoveredZones: ['Base Clearing', 'Southern Beach'],
+    discoveredWaystones: [],
+    achievementsUnlocked: [],
     boatBuilt: false,
     mistReefUnlocked: false,
     shadowHollowUnlocked: false,
     ashpeakUnlocked: false,
+    emeraldJungleUnlocked: false,
     sunkenVaultUnlocked: false,
     activeRegion: 'main',
     scoutTimer: 0,
@@ -1539,6 +2047,10 @@ export function createNewGameState(): GameState {
       animalsTamed: 1,
       enemiesDefeated: 0,
       itemsCrafted: 0,
+      fishCaught: 0,
+      chestsLooted: 0,
+      waystonesActivated: 0,
+      structuresBuilt: 1,
     },
     lastSavedAt: null,
   };

@@ -18,6 +18,7 @@ import {
   WorldEnemy,
 } from '../types/game';
 import {
+  CASCADE_STREAM_POINTS,
   MAIN_STREAM_POINTS,
   canPlaceStructure,
   getEffectiveDarkness,
@@ -41,14 +42,16 @@ interface GameCanvasProps {
 
 const MYSTERIOUS_FOOTPRINT_TRACKS: Record<RegionId, [number, number, number][]> = {
   main: [
-    [910, 1210, 0.3],
-    [940, 1235, 0.35],
-    [975, 1265, 0.3],
-    [1380, 650, -0.6],
-    [1415, 625, -0.5],
-    [1445, 595, -0.45],
-    [2060, 980, 1.1],
-    [2095, 1010, 1.05],
+    [1310, 1460, 0.3],
+    [1340, 1485, 0.35],
+    [1375, 1515, 0.3],
+    [1780, 900, -0.6],
+    [1815, 875, -0.5],
+    [1845, 845, -0.45],
+    [2460, 1230, 1.1],
+    [2495, 1260, 1.05],
+    [2750, 920, 0.45],
+    [790, 1620, -0.2],
   ],
   mist_reef: [
     [760, 680, -0.2],
@@ -69,6 +72,13 @@ const MYSTERIOUS_FOOTPRINT_TRACKS: Record<RegionId, [number, number, number][]> 
     [780, 915, -0.28],
     [1160, 660, 0.25],
     [1205, 675, 0.2],
+  ],
+  emerald_jungle: [
+    [660, 920, -0.15],
+    [705, 905, -0.18],
+    [920, 800, -0.25],
+    [1260, 770, -0.1],
+    [1420, 720, -0.05],
   ],
   sunken_vault: [
     [620, 640, 0.0],
@@ -174,35 +184,44 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       const viewH = canvas.height / dpr;
       const scale = Math.max(0.82, Math.min(1.35, viewH / 680));
 
-      // Smooth camera follow
       cameraRef.current.x += (gs.player.x - cameraRef.current.x) * 0.14;
       cameraRef.current.y += (gs.player.y - cameraRef.current.y) * 0.14;
       const camX = cameraRef.current.x;
       const camY = cameraRef.current.y;
 
-      // Frustum culling bounds in world coordinates
       const halfVisW = viewW / (2 * scale);
       const halfVisH = viewH / (2 * scale);
-      const isInView = (wx: number, wy: number, pad = 160) =>
+      const isInView = (wx: number, wy: number, pad = 180) =>
         wx >= camX - halfVisW - pad &&
         wx <= camX + halfVisW + pad &&
         wy >= camY - halfVisH - pad &&
         wy <= camY + halfVisH + pad;
 
+      const weather: WeatherType = gs.weather || 'clear';
+      const darkInfo = getEffectiveDarkness(gs.timeOfDay, region, weather);
+      const isNight = darkInfo.isNight;
+
+      // Sun/moon directional shadow vector
+      const sunAngle = (gs.timeOfDay - 0.25) * Math.PI * 1.4;
+      const sunShadowX = Math.max(-14, Math.min(14, Math.sin(sunAngle) * 12));
+      const sunShadowY = 6 + Math.abs(Math.cos(sunAngle)) * 4;
+
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      // 1. Background (Ocean or Subterranean Void)
+      // 1. Deep Ocean / Cavern Backdrop with Depth Gradient
       if (region === 'sunken_vault') {
-        ctx.fillStyle = '#090A10';
+        ctx.fillStyle = '#07080F';
       } else if (region === 'shadow_hollow') {
-        ctx.fillStyle = '#092B34';
+        ctx.fillStyle = '#08262E';
       } else if (region === 'ashpeak_isle') {
-        ctx.fillStyle = '#18212A';
+        ctx.fillStyle = '#151D26';
       } else if (region === 'mist_reef') {
-        ctx.fillStyle = '#0A5E9E';
+        ctx.fillStyle = '#08538C';
+      } else if (region === 'emerald_jungle') {
+        ctx.fillStyle = '#066694';
       } else {
-        ctx.fillStyle = '#0D6FB8';
+        ctx.fillStyle = '#0A5FA3';
       }
       ctx.fillRect(0, 0, viewW, viewH);
 
@@ -211,17 +230,19 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       ctx.scale(scale, scale);
       ctx.translate(-camX, -camY);
 
-      // Ocean wave glints (culled, omitted in underground vault)
+      // Ocean wave glints & caustics (culled)
       if (region !== 'sunken_vault' && quality !== 'low') {
         ctx.strokeStyle =
           region === 'shadow_hollow'
-            ? 'rgba(128, 203, 196, 0.16)'
+            ? 'rgba(128, 203, 196, 0.18)'
             : region === 'ashpeak_isle'
-            ? 'rgba(255, 138, 101, 0.16)'
-            : 'rgba(130, 224, 255, 0.25)';
-        ctx.lineWidth = 3;
-        const stepX = quality === 'medium' ? 290 : 230;
-        const stepY = quality === 'medium' ? 170 : 130;
+            ? 'rgba(255, 138, 101, 0.18)'
+            : region === 'emerald_jungle'
+            ? 'rgba(110, 231, 183, 0.24)'
+            : 'rgba(145, 230, 255, 0.26)';
+        ctx.lineWidth = 2.6;
+        const stepX = quality === 'medium' ? 280 : 215;
+        const stepY = quality === 'medium' ? 165 : 125;
         for (let wy = 80; wy < bounds.height; wy += stepY) {
           for (let wx = 80; wx < bounds.width; wx += stepX) {
             if (!isInView(wx, wy, 90)) continue;
@@ -234,51 +255,65 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         }
       }
 
-      // 2. Organic Island Coastline / Subterranean Cavern Perimeter
+      // 2. Organic Island Coastline, Shallow Reef Shelf & Biomes
       const { cx, cy } = getRegionEllipse(region);
-      const coastSteps = quality === 'low' ? 64 : 110;
+      const coastSteps = quality === 'low' ? 68 : 116;
 
       if (region === 'sunken_vault') {
-        // Outer cavern rock walls
-        ctx.fillStyle = '#1B1E28';
-        traceClosedCoastline(ctx, getIslandCoastlinePoints(region, coastSteps, 44));
+        ctx.fillStyle = '#171A24';
+        traceClosedCoastline(ctx, getIslandCoastlinePoints(region, coastSteps, 48));
         ctx.fill();
 
-        ctx.fillStyle = '#2B3040';
-        ctx.strokeStyle = '#11141C';
+        ctx.fillStyle = '#272C3C';
+        ctx.strokeStyle = '#0F1219';
         ctx.lineWidth = 6;
-        traceClosedCoastline(ctx, getIslandCoastlinePoints(region, coastSteps, 10));
+        traceClosedCoastline(ctx, getIslandCoastlinePoints(region, coastSteps, 12));
         ctx.fill();
         ctx.stroke();
 
-        // Main cavern stone floor
-        ctx.fillStyle = '#363C4E';
+        ctx.fillStyle = '#333A4D';
         traceClosedCoastline(ctx, getIslandCoastlinePoints(region, coastSteps, 0));
         ctx.fill();
       } else {
-        // Shallow reef / marshy bank
+        // Outer Turquoise Swimmable Shallow Shelf
         ctx.fillStyle =
           region === 'mist_reef'
-            ? '#2DD4DF'
+            ? '#24C7D4'
             : region === 'shadow_hollow'
-            ? '#1E5252'
+            ? '#1A4B4B'
             : region === 'ashpeak_isle'
-            ? '#37474F'
-            : '#2BB5E8';
-        traceClosedCoastline(ctx, getIslandCoastlinePoints(region, coastSteps, 60 + Math.sin(t * 1.8) * 4));
+            ? '#33424A'
+            : region === 'emerald_jungle'
+            ? '#1AC4B8'
+            : '#22ACE3';
+        traceClosedCoastline(ctx, getIslandCoastlinePoints(region, coastSteps, 84 + Math.sin(t * 1.5) * 3));
         ctx.fill();
 
-        // Surf foam / rocky froth
+        // Inner Coral / Reef Shelf Shimmer
+        ctx.fillStyle =
+          region === 'mist_reef'
+            ? '#47E5EE'
+            : region === 'shadow_hollow'
+            ? '#266160'
+            : region === 'ashpeak_isle'
+            ? '#455A64'
+            : region === 'emerald_jungle'
+            ? '#38DFCF'
+            : '#3DC8F5';
+        traceClosedCoastline(ctx, getIslandCoastlinePoints(region, coastSteps, 48 + Math.sin(t * 1.8) * 4));
+        ctx.fill();
+
+        // Animated Surf Foam Ring
         ctx.fillStyle =
           region === 'shadow_hollow'
-            ? 'rgba(178, 223, 219, 0.35)'
+            ? 'rgba(178, 223, 219, 0.36)'
             : region === 'ashpeak_isle'
-            ? 'rgba(207, 216, 220, 0.42)'
-            : 'rgba(255, 255, 255, 0.72)';
-        traceClosedCoastline(ctx, getIslandCoastlinePoints(region, coastSteps, 13 + Math.sin(t * 2.2) * 3.5));
+            ? 'rgba(207, 216, 220, 0.44)'
+            : 'rgba(255, 255, 255, 0.78)';
+        traceClosedCoastline(ctx, getIslandCoastlinePoints(region, coastSteps, 14 + Math.sin(t * 2.2) * 3.5));
         ctx.fill();
 
-        // Shoreline sand / peat / black basalt sand
+        // Shoreline Sand / Peat / Basalt
         ctx.fillStyle =
           region === 'mist_reef'
             ? '#F5DC93'
@@ -286,28 +321,32 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
             ? '#8E7D60'
             : region === 'ashpeak_isle'
             ? '#524C48'
+            : region === 'emerald_jungle'
+            ? '#F3D68A'
             : '#F2CF7E';
         traceClosedCoastline(ctx, getIslandCoastlinePoints(region, coastSteps, 0));
         ctx.fill();
 
-        // Interior terrain
+        // Rich Grass / Jungle Interior
         const innerPts = getIslandCoastlinePoints(region, coastSteps, 0).map((p) => ({
-          x: cx + (p.x - cx) * 0.85,
-          y: cy + (p.y - cy) * 0.85,
+          x: cx + (p.x - cx) * 0.86,
+          y: cy + (p.y - cy) * 0.86,
         }));
         ctx.fillStyle =
           region === 'mist_reef'
             ? '#4DA866'
             : region === 'shadow_hollow'
-            ? '#3D5C3A'
+            ? '#385436'
             : region === 'ashpeak_isle'
-            ? '#484340'
-            : '#6DB33F';
+            ? '#47423F'
+            : region === 'emerald_jungle'
+            ? '#3E9B47'
+            : '#6AB03D';
         traceClosedCoastline(ctx, innerPts);
         ctx.fill();
       }
 
-      // Region-specific terrain features
+      // Region-specific terrain features (highlands, waterfalls, streams, trails, ruins, grass/flowers)
       drawRegionTerrainDetails(ctx, region, gs, t, quality, isInView);
 
       // Mysterious footprints across trails & camps (medium+)
@@ -329,32 +368,61 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         ctx.restore();
       }
 
+      // Water reflections for nearby shoreline/lagoon trees & lights (medium+)
+      if (quality !== 'low' && region !== 'sunken_vault') {
+        drawWaterReflections(ctx, gs, region, t, isInView);
+      }
+
       // 3. Draw Structures, Resource Nodes & Entities sorted by Y for 2.5D depth (viewport-culled)
       type Drawable = { y: number; draw: () => void };
       const drawables: Drawable[] = [];
+      const discoveredWaystones = gs.discoveredWaystones || [];
 
       for (const node of gs.nodes) {
         if ((node.region || 'main') !== region) continue;
         if (node.hp <= 0) continue;
-        if (!isInView(node.x, node.y, 150)) continue;
+        if (!isInView(node.x, node.y, 170)) continue;
         const groundPlane =
           node.type === 'fresh_pond' ||
           node.type === 'shore_dock' ||
           node.type === 'tide_pool' ||
           node.type === 'swamp_pool' ||
-          node.type === 'lava_vent';
+          node.type === 'lava_vent' ||
+          node.type === 'fishing_spot' ||
+          node.type === 'treasure_buried';
         drawables.push({
           y: groundPlane ? node.y - 80 : node.y,
-          draw: () => drawNode(ctx, node, t, gs.boatBuilt, target?.kind === 'node' && target.id === node.id),
+          draw: () =>
+            drawNode(
+              ctx,
+              node,
+              t,
+              gs.boatBuilt,
+              target?.kind === 'node' && target.id === node.id,
+              discoveredWaystones.includes(node.id),
+              sunShadowX,
+              sunShadowY
+            ),
         });
       }
 
       if (region === 'main') {
         for (const st of gs.structures) {
-          if (!isInView(st.x, st.y, 150)) continue;
+          if (!isInView(st.x, st.y, 170)) continue;
           drawables.push({
-            y: st.type === 'farm' ? st.y - 40 : st.y,
-            draw: () => drawStructure(ctx, st.type, st.x, st.y, t, target?.kind === 'structure' && target.id === st.id),
+            y: st.type === 'farm' || st.type === 'bridge' ? st.y - 60 : st.y,
+            draw: () =>
+              drawStructure(
+                ctx,
+                st.type,
+                st.x,
+                st.y,
+                t,
+                target?.kind === 'structure' && target.id === st.id,
+                isNight,
+                sunShadowX,
+                sunShadowY
+              ),
           });
         }
       }
@@ -367,10 +435,6 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           draw: () => drawAnimal(ctx, animal, t, target?.kind === 'animal' && target.id === animal.id),
         });
       }
-
-      const weather: WeatherType = gs.weather || 'clear';
-      const darkInfo = getEffectiveDarkness(gs.timeOfDay, region, weather);
-      const isNight = darkInfo.isNight;
 
       for (const enemy of gs.enemies) {
         if ((enemy.region || 'main') !== region) continue;
@@ -385,7 +449,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 
       drawables.push({
         y: gs.player.y,
-        draw: () => drawPlayer(ctx, gs),
+        draw: () => drawPlayer(ctx, gs, t, sunShadowX, sunShadowY),
       });
 
       drawables.sort((a, b) => a.y - b.y);
@@ -393,12 +457,22 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         d.draw();
       }
 
-      // 4. Watchtower Scout Perimeter Compasses
+      // 4. Drifting Cloud Shadows (Daytime, cloudy/clear on high/ultra)
+      if (!isNight && region !== 'sunken_vault' && (quality === 'high' || quality === 'ultra')) {
+        drawCloudShadows(ctx, camX, camY, viewW, viewH, t, weather);
+      }
+
+      // 5. Night Fireflies in Lush Regions (high/ultra)
+      if ((isNight || region === 'emerald_jungle') && region !== 'sunken_vault' && (quality === 'high' || quality === 'ultra')) {
+        drawFireflies(ctx, gs.player.x, gs.player.y, t, region);
+      }
+
+      // 6. Watchtower Scout Perimeter Compasses
       if ((gs.scoutTimer || 0) > 0) {
         drawScoutCompassIndicators(ctx, gs, region, t);
       }
 
-      // 5. Build Mode Placement Footprint Preview
+      // 7. Build Mode Placement Footprint Preview
       if (bStruct) {
         const def = STRUCTURES[bStruct];
         const check = canPlaceStructure(bStruct, bPos.x, bPos.y, gs);
@@ -420,12 +494,12 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         ctx.restore();
       }
 
-      // 6. Distant Eerie Fog Silhouettes (Night / Shadow Hollow / Sunken Vault on medium+)
+      // 8. Distant Eerie Fog Silhouettes (Night / Shadow Hollow / Sunken Vault on medium+)
       if (quality !== 'low' && (isNight || region === 'shadow_hollow' || region === 'sunken_vault')) {
         drawDistantSilhouettes(ctx, gs.player.x, gs.player.y, t, region);
       }
 
-      // 7. World Particles (culled)
+      // 9. World Particles (culled)
       for (const p of parts) {
         if (!isInView(p.x, p.y, 40)) continue;
         ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
@@ -436,7 +510,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       }
       ctx.globalAlpha = 1;
 
-      // 8. Floating Feedback Texts
+      // 10. Floating Feedback Texts
       for (const ft of floats) {
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, ft.life));
@@ -450,7 +524,12 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         ctx.restore();
       }
 
-      // 9. Atmospheric Night / Subterranean Darkness & Dynamic Lights
+      // 11. Warm Additive Light Halos (High/Ultra glow for fire, lava, shrines, crystals, waystones)
+      if (quality === 'high' || quality === 'ultra') {
+        drawAdditiveGlows(ctx, gs, region, t, isNight, isInView);
+      }
+
+      // 12. Atmospheric Night / Subterranean Darkness & Dynamic Lights
       if (darkInfo.darknessAlpha > 0.02) {
         const lw = Math.max(1, Math.floor(viewW));
         const lh = Math.max(1, Math.floor(viewH));
@@ -490,30 +569,33 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           };
 
           const toolLight = ITEMS[gs.player.equippedTool]?.toolPower?.lightRadius;
-          const playerLight = toolLight ? toolLight + Math.sin(t * 9) * 5 : 138;
+          const playerLight = toolLight ? toolLight + Math.sin(t * 9) * 5 : 148;
           punchLight(gs.player.x, gs.player.y, playerLight);
 
           if (region === 'main') {
             for (const st of gs.structures) {
-              if (st.type === 'campfire') punchLight(st.x, st.y, 205 + Math.sin(t * 7) * 8);
-              if (st.type === 'watchtower' || st.type === 'house') punchLight(st.x, st.y, 215);
+              if (st.type === 'campfire') punchLight(st.x, st.y, 215 + Math.sin(t * 7) * 8);
+              if (st.type === 'torch_post') punchLight(st.x, st.y, 185 + Math.sin(t * 9) * 6);
+              if (st.type === 'watchtower' || st.type === 'house') punchLight(st.x, st.y, 225);
             }
           }
 
           for (const node of gs.nodes) {
             if ((node.region || 'main') !== region || node.hp <= 0) continue;
-            if (node.type === 'mist_obelisk') punchLight(node.x, node.y, 175);
-            else if (node.type === 'lantern_shrine') punchLight(node.x, node.y, 215 + Math.sin(t * 6) * 6);
-            else if (node.type === 'lava_vent') punchLight(node.x, node.y, 165 + Math.sin(t * 5) * 9);
-            else if (node.type === 'cavern_exit') punchLight(node.x, node.y, 195);
-            else if (node.type === 'obsidian_vein' && region === 'sunken_vault') punchLight(node.x, node.y, 95);
+            if (node.type === 'mist_obelisk') punchLight(node.x, node.y, 185);
+            else if (node.type === 'waystone') punchLight(node.x, node.y, 155 + Math.sin(t * 4) * 5);
+            else if (node.type === 'lantern_shrine') punchLight(node.x, node.y, 225 + Math.sin(t * 6) * 6);
+            else if (node.type === 'lava_vent') punchLight(node.x, node.y, 175 + Math.sin(t * 5) * 9);
+            else if (node.type === 'cavern_exit') punchLight(node.x, node.y, 200);
+            else if (node.type === 'reef_crystal' || node.type === 'obsidian_vein') {
+              punchLight(node.x, node.y, 105);
+            }
           }
 
-          // Patrolling Bandits carry flickering torches at night / underground
           for (const enemy of gs.enemies) {
             if ((enemy.region || 'main') !== region || enemy.hp <= 0 || enemy.respawnTimer > 0) continue;
             if (enemy.species === 'bandit' || enemy.species === 'bandit_scout' || enemy.species === 'bandit_brute') {
-              punchLight(enemy.x, enemy.y, 125 + Math.sin(t * 8 + enemy.x) * 4);
+              punchLight(enemy.x, enemy.y, 130 + Math.sin(t * 8 + enemy.x) * 4);
             }
           }
 
@@ -526,7 +608,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 
       ctx.restore(); // end world transform
 
-      // 10. Screen-Space Weather & Horror Vignette (Mist banks, Storm Rain/Lightning, Ashfall, Tension)
+      // 13. Screen-Space Weather, Rain/Storm/Ashfall & Vignette
       drawScreenSpaceWeatherAndVignette(
         ctx,
         viewW,
@@ -580,6 +662,135 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   );
 };
 
+function drawAdditiveGlows(
+  ctx: CanvasRenderingContext2D,
+  gs: GameState,
+  region: RegionId,
+  t: number,
+  isNight: boolean,
+  isInView: (x: number, y: number, pad?: number) => boolean
+) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const glow = (x: number, y: number, r: number, color: string) => {
+    if (!isInView(x, y, r)) return;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+    g.addColorStop(0, color);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  if (region === 'main') {
+    for (const st of gs.structures) {
+      if (st.type === 'campfire' || st.type === 'torch_post') {
+        glow(st.x, st.y - 6, 95 + Math.sin(t * 7) * 6, isNight ? 'rgba(255,140,40,0.34)' : 'rgba(255,160,60,0.14)');
+      } else if (st.type === 'house' && isNight) {
+        glow(st.x, st.y + 8, 95, 'rgba(255,205,95,0.22)');
+      }
+    }
+  }
+
+  for (const node of gs.nodes) {
+    if ((node.region || 'main') !== region || node.hp <= 0) continue;
+    if (node.type === 'lava_vent') {
+      glow(node.x, node.y, 115 + Math.sin(t * 5) * 8, 'rgba(255,85,25,0.36)');
+    } else if (node.type === 'lantern_shrine') {
+      glow(node.x, node.y - 12, 105 + Math.sin(t * 6) * 5, 'rgba(255,190,60,0.32)');
+    } else if (node.type === 'waystone') {
+      glow(node.x, node.y - 16, 85 + Math.sin(t * 3.5) * 6, 'rgba(56,189,248,0.26)');
+    } else if (node.type === 'mist_obelisk') {
+      glow(node.x, node.y - 18, 95 + Math.sin(t * 3) * 6, 'rgba(45,212,191,0.28)');
+    } else if (node.type === 'reef_crystal' || node.type === 'obsidian_vein') {
+      glow(
+        node.x,
+        node.y - 8,
+        68,
+        node.type === 'obsidian_vein' ? 'rgba(139,92,246,0.24)' : 'rgba(34,211,238,0.22)'
+      );
+    }
+  }
+
+  if (gs.player.equippedTool === 'torch' || gs.player.equippedTool === 'lantern') {
+    glow(
+      gs.player.x,
+      gs.player.y - 6,
+      gs.player.equippedTool === 'lantern' ? 115 : 85,
+      isNight ? 'rgba(255,175,65,0.26)' : 'rgba(255,190,90,0.1)'
+    );
+  }
+  ctx.restore();
+}
+
+function drawWaterReflections(
+  ctx: CanvasRenderingContext2D,
+  gs: GameState,
+  region: RegionId,
+  t: number,
+  isInView: (x: number, y: number, pad?: number) => boolean
+) {
+  ctx.save();
+  for (const node of gs.nodes) {
+    if ((node.region || 'main') !== region || node.hp <= 0) continue;
+    if (node.type !== 'fresh_pond') continue;
+    if (!isInView(node.x, node.y, 120)) continue;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    for (let i = 0; i < 4; i++) {
+      const rx = node.x - 28 + i * 18 + Math.sin(t * 2 + i) * 4;
+      const ry = node.y - 14 + (i % 2) * 18;
+      ctx.beginPath();
+      ctx.ellipse(rx, ry, 10, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawCloudShadows(
+  ctx: CanvasRenderingContext2D,
+  camX: number,
+  camY: number,
+  viewW: number,
+  viewH: number,
+  t: number,
+  weather: WeatherType
+) {
+  ctx.save();
+  const alpha = weather === 'cloudy' ? 0.13 : 0.055;
+  ctx.fillStyle = `rgba(12, 24, 34, ${alpha})`;
+  for (let i = 0; i < 4; i++) {
+    const wx = camX - viewW * 0.6 + ((t * (18 + i * 4) + i * 420) % (viewW * 1.4));
+    const wy = camY - viewH * 0.4 + i * (viewH * 0.28) + Math.sin(t * 0.3 + i) * 35;
+    ctx.beginPath();
+    ctx.ellipse(wx, wy, 190 + i * 24, 75 + i * 10, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawFireflies(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  t: number,
+  region: RegionId
+) {
+  ctx.save();
+  const color = region === 'emerald_jungle' ? '110, 231, 183' : '253, 224, 71';
+  for (let i = 0; i < 12; i++) {
+    const fx = px + Math.sin(t * 0.7 + i * 1.9) * 280;
+    const fy = py + Math.cos(t * 0.55 + i * 2.3) * 200;
+    const pulse = 0.35 + Math.abs(Math.sin(t * 3 + i * 1.3)) * 0.65;
+    ctx.fillStyle = `rgba(${color}, ${pulse * 0.85})`;
+    ctx.beginPath();
+    ctx.arc(fx, fy, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawRegionTerrainDetails(
   ctx: CanvasRenderingContext2D,
   region: RegionId,
@@ -589,34 +800,67 @@ function drawRegionTerrainDetails(
   isInView: (x: number, y: number, pad?: number) => boolean
 ) {
   if (region === 'main') {
-    ctx.fillStyle = '#5CA232';
+    // Rich Biome Patches (Western Pine Woods, Eastern Forest, SE Dense Jungle, SW Mossy Valley, NW Rocky Highlands)
+    ctx.fillStyle = '#589D30';
     ctx.beginPath();
-    ctx.ellipse(930, 970, 390, 290, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(1330, 1220, 420, 310, 0.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.ellipse(2050, 920, 340, 270, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(2450, 1170, 360, 280, -0.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Northern Stone Ruins highland plateau
+    // SE Dense Tropical Jungle Canopy Floor
+    ctx.fillStyle = '#3C8C34';
+    ctx.beginPath();
+    ctx.ellipse(2940, 1480, 390, 290, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // SW Hidden Mossy Valley
+    ctx.fillStyle = '#4B8E40';
+    ctx.beginPath();
+    ctx.ellipse(760, 1740, 330, 235, 0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // NW Rocky Highland Cliffs & Quarry Ridge
+    ctx.fillStyle = '#6A716E';
+    ctx.beginPath();
+    ctx.ellipse(790, 740, 270, 195, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#848C88';
+    ctx.beginPath();
+    ctx.ellipse(790, 725, 225, 150, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // NE Cascade Mountain Cliff Ledge (above Cascade Waterfall)
+    ctx.fillStyle = '#636D6A';
+    ctx.beginPath();
+    ctx.ellipse(2820, 670, 190, 95, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#7E8985';
+    ctx.beginPath();
+    ctx.ellipse(2820, 655, 160, 75, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Northern Stone Ruins highland plateau (v4 coords: 1950, 810)
     ctx.fillStyle = '#687366';
     ctx.beginPath();
-    ctx.ellipse(1555, 580, 275, 145, 0, 0, Math.PI * 2);
+    ctx.ellipse(1955, 830, 285, 150, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#8F9B8C';
     ctx.beginPath();
-    ctx.ellipse(1550, 560, 265, 132, 0, 0, Math.PI * 2);
+    ctx.ellipse(1950, 810, 270, 136, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#A7B2A3';
-    ctx.fillRect(1425, 495, 250, 125);
+    ctx.fillRect(1825, 745, 250, 125);
     ctx.strokeStyle = '#687366';
     ctx.lineWidth = 3;
-    ctx.strokeRect(1425, 495, 250, 125);
+    ctx.strokeRect(1825, 745, 250, 125);
     ctx.fillStyle = '#7C8779';
     [
-      [1435, 505],
-      [1650, 505],
-      [1435, 600],
-      [1650, 600],
+      [1835, 755],
+      [2050, 755],
+      [1835, 850],
+      [2050, 850],
     ].forEach(([rx, ry]) => {
       ctx.beginPath();
       ctx.arc(rx, ry, 10, 0, Math.PI * 2);
@@ -624,50 +868,62 @@ function drawRegionTerrainDetails(
       ctx.stroke();
     });
 
-    // Dirt footpaths
+    // Dirt footpaths connecting Base, Dock, Ruins, Pond, Cascade Falls, Palm Cove, Highlands & Valley
     ctx.strokeStyle = '#C9A46B';
     ctx.lineWidth = 34;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(1520, 1690);
-    ctx.quadraticCurveTo(1485, 1420, 1500, 1190);
-    ctx.quadraticCurveTo(1635, 1155, 1735, 1115);
-    ctx.moveTo(1500, 1190);
-    ctx.quadraticCurveTo(1470, 900, 1545, 615);
-    ctx.moveTo(1490, 1190);
-    ctx.quadraticCurveTo(1230, 1150, 960, 1130);
+    ctx.moveTo(1920, 2170);
+    ctx.quadraticCurveTo(1885, 1740, 1900, 1440);
+    ctx.quadraticCurveTo(2035, 1405, 2135, 1365);
+    ctx.moveTo(1900, 1440);
+    ctx.quadraticCurveTo(1870, 1150, 1945, 865);
+    ctx.moveTo(1890, 1440);
+    ctx.quadraticCurveTo(1550, 1400, 1360, 1380);
+    ctx.moveTo(2160, 1360);
+    ctx.quadraticCurveTo(2560, 1180, 2790, 890);
+    ctx.moveTo(2160, 1360);
+    ctx.quadraticCurveTo(2640, 1520, 2890, 1740);
+    ctx.moveTo(1360, 1380);
+    ctx.quadraticCurveTo(1060, 1560, 780, 1690);
+    ctx.moveTo(1360, 1380);
+    ctx.quadraticCurveTo(1060, 1020, 830, 780);
     ctx.stroke();
 
-    // Winding Freshwater Stream
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#798A76';
-    ctx.lineWidth = 34;
-    tracePolyline(ctx, MAIN_STREAM_POINTS);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#1E88E5';
-    ctx.lineWidth = 22;
-    tracePolyline(ctx, MAIN_STREAM_POINTS);
-    ctx.stroke();
-
-    if (quality !== 'low') {
-      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-      ctx.lineWidth = 4;
-      ctx.setLineDash([14, 16]);
-      ctx.lineDashOffset = -t * 32;
-      tracePolyline(ctx, MAIN_STREAM_POINTS);
+    // Winding Freshwater Streams (Northern & Cascade Falls)
+    const drawStream = (pts: [number, number][]) => {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#798A76';
+      ctx.lineWidth = 34;
+      tracePolyline(ctx, pts);
       ctx.stroke();
-      ctx.setLineDash([]);
-    }
-    ctx.restore();
+
+      ctx.strokeStyle = '#1E88E5';
+      ctx.lineWidth = 22;
+      tracePolyline(ctx, pts);
+      ctx.stroke();
+
+      if (quality !== 'low') {
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([14, 16]);
+        ctx.lineDashOffset = -t * 32;
+        tracePolyline(ctx, pts);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    };
+    drawStream(MAIN_STREAM_POINTS);
+    drawStream(CASCADE_STREAM_POINTS);
 
     // Grass tufts & wildflowers (culled)
     const step = quality === 'low' ? 210 : 135;
-    for (let gx = 520; gx < 2480; gx += step) {
-      for (let gy = 480; gy < 1680; gy += 120) {
+    for (let gx = 480; gx < 3320; gx += step) {
+      for (let gy = 480; gy < 2140; gy += 120) {
         if (!isInView(gx, gy, 30)) continue;
         if (isWaterAt(gx, gy, 'main') || isBeachAt(gx, gy, 'main')) continue;
         if ((gx + gy) % 3 === 0) {
@@ -677,15 +933,61 @@ function drawRegionTerrainDetails(
           ctx.arc(gx + 8, gy + 3, 2.5, 0, Math.PI * 2);
           ctx.fill();
         } else if ((gx * 3 + gy) % 7 === 0) {
-          ctx.fillStyle = '#FFF59D';
+          ctx.fillStyle = (gx + gy) % 2 === 0 ? '#FFF59D' : '#FF8A80';
           ctx.beginPath();
-          ctx.arc(gx + 4, gy - 4, 2.5, 0, Math.PI * 2);
+          ctx.arc(gx + 4, gy - 4, 2.6, 0, Math.PI * 2);
           ctx.fill();
         }
       }
     }
 
     drawBaseFarmRows(ctx, gs);
+  } else if (region === 'emerald_jungle') {
+    // Lush Tropical Mossy Clearings & Jade Temple Courtyard
+    ctx.fillStyle = '#2F853B';
+    ctx.beginPath();
+    ctx.ellipse(980, 880, 420, 290, 0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Northern Waterfall Cliff
+    ctx.fillStyle = '#56645F';
+    ctx.beginPath();
+    ctx.ellipse(1020, 460, 185, 86, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Carved Jade Temple Plaza
+    ctx.fillStyle = '#536A61';
+    ctx.fillRect(1420, 560, 320, 260);
+    ctx.strokeStyle = '#10B981';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(1420, 560, 320, 260);
+    ctx.fillStyle = '#6F8B7F';
+    ctx.fillRect(1450, 590, 260, 200);
+
+    // Jungle Trails
+    ctx.strokeStyle = '#B8955E';
+    ctx.lineWidth = 30;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(430, 960);
+    ctx.quadraticCurveTo(780, 880, 1020, 720);
+    ctx.quadraticCurveTo(1280, 760, 1560, 690);
+    ctx.stroke();
+
+    // Wild tropical blossoms
+    if (quality !== 'low') {
+      for (let gx = 480; gx < 1900; gx += 130) {
+        for (let gy = 480; gy < 1340; gy += 120) {
+          if (!isInView(gx, gy, 30) || isWaterAt(gx, gy, 'emerald_jungle')) continue;
+          if ((gx * 5 + gy) % 4 === 0) {
+            ctx.fillStyle = (gx + gy) % 2 === 0 ? '#F472B6' : '#FACC15';
+            ctx.beginPath();
+            ctx.arc(gx, gy, 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    }
   } else if (region === 'mist_reef') {
     ctx.fillStyle = '#388E52';
     ctx.beginPath();
@@ -694,7 +996,7 @@ function drawRegionTerrainDetails(
 
     ctx.fillStyle = '#78909C';
     ctx.beginPath();
-    ctx.ellipse(1140, 470, 95, 62, 0, 0, Math.PI * 2);
+    ctx.ellipse(1210, 510, 95, 62, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#37474F';
     ctx.lineWidth = 3;
@@ -704,12 +1006,11 @@ function drawRegionTerrainDetails(
     ctx.lineWidth = 28;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(430, 710);
-    ctx.quadraticCurveTo(690, 680, 940, 635);
-    ctx.quadraticCurveTo(1060, 560, 1135, 480);
+    ctx.moveTo(430, 750);
+    ctx.quadraticCurveTo(690, 710, 960, 655);
+    ctx.quadraticCurveTo(1100, 580, 1205, 510);
     ctx.stroke();
   } else if (region === 'shadow_hollow') {
-    // Gloomy dark forest clearings
     ctx.fillStyle = '#2A422B';
     ctx.beginPath();
     ctx.ellipse(1000, 880, 370, 260, -0.1, 0, Math.PI * 2);
@@ -718,7 +1019,6 @@ function drawRegionTerrainDetails(
     ctx.ellipse(1660, 890, 320, 230, 0.15, 0, Math.PI * 2);
     ctx.fill();
 
-    // Muddy abandoned village road
     ctx.strokeStyle = '#5D4E3B';
     ctx.lineWidth = 34;
     ctx.lineCap = 'round';
@@ -728,7 +1028,6 @@ function drawRegionTerrainDetails(
     ctx.quadraticCurveTo(1480, 860, 1740, 880);
     ctx.stroke();
 
-    // Abandoned Wooden Settlement Ruin Foundations
     ctx.fillStyle = '#5D4037';
     ctx.strokeStyle = '#2B1B17';
     ctx.lineWidth = 3;
@@ -746,13 +1045,11 @@ function drawRegionTerrainDetails(
       ctx.stroke();
     });
   } else if (region === 'ashpeak_isle') {
-    // Scorched Obsidian Plateau & Caldera Floor
     ctx.fillStyle = '#332F2D';
     ctx.beginPath();
     ctx.ellipse(1340, 790, 440, 310, 0.1, 0, Math.PI * 2);
     ctx.fill();
 
-    // Glowing magma fissure cracks in the eastern caldera
     ctx.save();
     ctx.strokeStyle = `rgba(255, 87, 34, ${0.65 + Math.sin(t * 4) * 0.2})`;
     ctx.lineWidth = 6;
@@ -766,7 +1063,6 @@ function drawRegionTerrainDetails(
     ctx.stroke();
     ctx.restore();
 
-    // Cinder trail
     ctx.strokeStyle = '#6E5A4F';
     ctx.lineWidth = 28;
     ctx.lineCap = 'round';
@@ -776,27 +1072,24 @@ function drawRegionTerrainDetails(
     ctx.quadraticCurveTo(1420, 780, 1620, 820);
     ctx.stroke();
   } else if (region === 'sunken_vault') {
-    // Chiseled Ancient Crypt Mosaic Plaza
     ctx.fillStyle = '#2A3042';
-    ctx.fillRect(1020, 460, 420, 380);
+    ctx.fillRect(1020, 460, 460, 400);
     ctx.strokeStyle = '#181C28';
     ctx.lineWidth = 4;
-    ctx.strokeRect(1020, 460, 420, 380);
+    ctx.strokeRect(1020, 460, 460, 400);
 
-    // Ancient stone pathway
     ctx.strokeStyle = '#4B536E';
     ctx.lineWidth = 38;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(410, 650);
-    ctx.lineTo(1180, 650);
+    ctx.moveTo(410, 720);
+    ctx.lineTo(1260, 720);
     ctx.stroke();
 
-    // Faint glowing crystal floor rune circle
     ctx.strokeStyle = `rgba(77, 208, 225, ${0.35 + Math.sin(t * 3) * 0.15})`;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(1240, 650, 72, 0, Math.PI * 2);
+    ctx.arc(1320, 720, 76, 0, Math.PI * 2);
     ctx.stroke();
   }
 }
@@ -822,7 +1115,6 @@ function drawDistantSilhouettes(
     ctx.beginPath();
     ctx.arc(sx, sy - 22, 9, 0, Math.PI * 2);
     ctx.fill();
-    // Eerie faint pinpoint eyes
     ctx.fillStyle = 'rgba(255, 82, 82, 0.45)';
     ctx.beginPath();
     ctx.arc(sx - 3, sy - 22, 1.5, 0, Math.PI * 2);
@@ -868,26 +1160,42 @@ function drawScreenSpaceWeatherAndVignette(
     ctx.restore();
   }
 
-  // Storm rain & occasional lightning flash (outdoors only)
-  if (weather === 'storm' && region !== 'sunken_vault') {
-    const dropCount = quality === 'low' ? 28 : quality === 'medium' ? 52 : 85;
+  // Rain & Storm rain + splashes + lightning flash
+  if ((weather === 'storm' || weather === 'rain') && region !== 'sunken_vault') {
+    const isStorm = weather === 'storm';
+    const dropCount = quality === 'low' ? 24 : quality === 'medium' ? 48 : isStorm ? 92 : 60;
     ctx.save();
-    ctx.strokeStyle = 'rgba(195, 228, 255, 0.36)';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = isStorm ? 'rgba(195, 228, 255, 0.38)' : 'rgba(195, 232, 255, 0.28)';
+    ctx.lineWidth = isStorm ? 1.7 : 1.3;
     ctx.beginPath();
     for (let i = 0; i < dropCount; i++) {
-      const rx = ((i * 97 + t * 290) % (viewW + 80)) - 40;
-      const ry = ((i * 53 + t * 620) % (viewH + 60)) - 30;
+      const rx = ((i * 97 + t * (isStorm ? 290 : 140)) % (viewW + 80)) - 40;
+      const ry = ((i * 53 + t * (isStorm ? 640 : 480)) % (viewH + 60)) - 30;
       ctx.moveTo(rx, ry);
-      ctx.lineTo(rx - 10, ry + 20);
+      ctx.lineTo(rx - (isStorm ? 11 : 5), ry + (isStorm ? 21 : 15));
     }
     ctx.stroke();
 
-    // Subtle lightning flash pulse
-    const flashWave = Math.sin(t * 2.1) * Math.sin(t * 7.3);
-    if (flashWave > 0.965) {
-      ctx.fillStyle = `rgba(225, 245, 255, ${(flashWave - 0.965) * 9})`;
-      ctx.fillRect(0, 0, viewW, viewH);
+    // Subtle rain ground splash rings on high/ultra
+    if (quality === 'high' || quality === 'ultra') {
+      ctx.strokeStyle = 'rgba(210, 240, 255, 0.25)';
+      ctx.lineWidth = 1.1;
+      for (let i = 0; i < 8; i++) {
+        const sx = ((i * 211 + Math.floor(t * 4) * 53) % (viewW - 40)) + 20;
+        const sy = ((i * 149 + Math.floor(t * 4) * 37) % (viewH - 40)) + 20;
+        const r = ((t * 4 + i * 0.2) % 1) * 9;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, r, r * 0.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    if (isStorm) {
+      const flashWave = Math.sin(t * 2.1) * Math.sin(t * 7.3);
+      if (flashWave > 0.965) {
+        ctx.fillStyle = `rgba(225, 245, 255, ${(flashWave - 0.965) * 9})`;
+        ctx.fillRect(0, 0, viewW, viewH);
+      }
     }
     ctx.restore();
   }
@@ -963,7 +1271,8 @@ function drawScoutCompassIndicators(
     if (
       (node.clueId && undiscoveredClueIds.has(node.clueId)) ||
       (node.bookId && undiscoveredBookIds.has(node.bookId)) ||
-      node.type === 'ancient_chest'
+      node.type === 'ancient_chest' ||
+      node.type === 'treasure_buried'
     ) {
       pointsOfInterest.push({ x: node.x, y: node.y, color: '#F5B82E' });
     }
@@ -1010,8 +1319,8 @@ function drawScoutCompassIndicators(
 }
 
 function drawBaseFarmRows(ctx: CanvasRenderingContext2D, gs: GameState) {
-  const startX = 1550;
-  const startY = 1250;
+  const startX = 1950;
+  const startY = 1500;
   ctx.save();
   ctx.fillStyle = '#754927';
   ctx.strokeStyle = '#4C2700';
@@ -1048,7 +1357,10 @@ function drawNode(
   node: ResourceNode,
   t: number,
   boatBuilt: boolean,
-  isTarget: boolean
+  isTarget: boolean,
+  isWaystoneAttuned: boolean,
+  sunShadowX: number,
+  sunShadowY: number
 ) {
   ctx.save();
   const shakeX = node.hitShake > 0 ? Math.sin(t * 55) * 4 * node.hitShake : 0;
@@ -1076,6 +1388,117 @@ function drawNode(
     ctx.beginPath();
     ctx.ellipse(-10, -4, 24 + Math.sin(t * 2) * 3, 12 + Math.sin(t * 2) * 1.5, 0, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  if (node.type === 'waterfall') {
+    // Rock cliff & rushing cascade + plunge foam
+    ctx.fillStyle = '#4B5557';
+    ctx.strokeStyle = '#263238';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(-42, -52, 84, 56, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cascading water streams
+    ctx.fillStyle = '#29B6F6';
+    ctx.fillRect(-24, -44, 48, 56);
+    ctx.fillStyle = 'rgba(255,255,255,0.68)';
+    for (let i = -16; i <= 16; i += 10) {
+      const yOff = ((t * 58 + i * 4) % 44) - 42;
+      ctx.fillRect(i - 2, yOff, 4, 14);
+    }
+    // Splash pool foam at base
+    ctx.fillStyle = 'rgba(224, 247, 250, 0.78)';
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 34 + Math.sin(t * 5) * 4, 14 + Math.cos(t * 4) * 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  if (node.type === 'fishing_spot') {
+    const ripple = (t * 0.9) % 1;
+    ctx.strokeStyle = `rgba(179, 229, 252, ${1 - ripple})`;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 12 + ripple * 18, 7 + ripple * 11, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // Circling fish shadow
+    const fang = t * 1.8;
+    const fx = Math.cos(fang) * 12;
+    const fy = Math.sin(fang) * 7;
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.rotate(fang + Math.PI / 2);
+    ctx.fillStyle = '#0288D1';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 7, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.restore();
+    return;
+  }
+
+  if (node.type === 'waystone') {
+    ctx.fillStyle = 'rgba(0,0,0,0.26)';
+    ctx.beginPath();
+    ctx.ellipse(sunShadowX * 0.4, 10 + sunShadowY * 0.25, 24, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#475569';
+    ctx.strokeStyle = '#1E293B';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(-16, 10);
+    ctx.lineTo(-12, -32);
+    ctx.lineTo(0, -44);
+    ctx.lineTo(12, -32);
+    ctx.lineTo(16, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    const activeColor = isWaystoneAttuned ? '#38BDF8' : '#94A3B8';
+    if (isWaystoneAttuned) {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 28 + Math.sin(t * 3) * 3, 13, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = activeColor;
+    ctx.beginPath();
+    ctx.arc(0, -20, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  if (node.type === 'treasure_buried') {
+    ctx.fillStyle = '#C9A46B';
+    ctx.strokeStyle = '#7C5324';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 22, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#B91C1C';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-8, -2);
+    ctx.lineTo(8, 8);
+    ctx.moveTo(8, -2);
+    ctx.lineTo(-8, 8);
+    ctx.stroke();
+    if (Math.sin(t * 4) > 0.2) {
+      ctx.fillStyle = '#FDE047';
+      ctx.beginPath();
+      ctx.arc(9, -6, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
     return;
   }
@@ -1196,7 +1619,6 @@ function drawNode(
     ctx.lineTo(-18, 14);
     ctx.closePath();
     ctx.fill();
-    // Eerie cyan mist from below
     ctx.fillStyle = `rgba(77, 208, 225, ${0.22 + Math.sin(t * 3) * 0.1})`;
     ctx.beginPath();
     ctx.ellipse(0, 8, 15, 7, 0, 0, Math.PI * 2);
@@ -1238,7 +1660,6 @@ function drawNode(
     ctx.beginPath();
     ctx.ellipse(0, 12, 34, 14, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Torn canvas lean-to tent
     ctx.fillStyle = '#8D7B68';
     ctx.strokeStyle = '#3E2E20';
     ctx.lineWidth = 2.5;
@@ -1249,7 +1670,6 @@ function drawNode(
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Cold charred firepit
     ctx.fillStyle = '#37474F';
     ctx.beginPath();
     ctx.arc(12, 12, 8, 0, Math.PI * 2);
@@ -1334,39 +1754,91 @@ function drawNode(
     ctx.stroke();
     ctx.fillStyle = '#F5B82E';
     ctx.fillRect(-3, -6, 6, 7);
-  } else if (node.type === 'oak_tree') {
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  } else if (node.type === 'palm_tree') {
+    // Directional shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.24)';
     ctx.beginPath();
-    ctx.ellipse(0, 12, 30, 14, 0, 0, Math.PI * 2);
+    ctx.ellipse(sunShadowX, 12 + sunShadowY * 0.4, 28, 12, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Curved segmented trunk
+    ctx.strokeStyle = '#8D5828';
+    ctx.lineWidth = 12;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 10);
+    ctx.quadraticCurveTo(9, -18, 4, -44);
+    ctx.stroke();
+
+    const sway = Math.sin(t * 2.0 + node.x * 0.015) * 2.4;
+    ctx.save();
+    ctx.translate(4 + sway, -44);
+    // Hanging coconuts
+    ctx.fillStyle = '#5C3317';
+    ctx.beginPath();
+    ctx.arc(-4, 4, 4.5, 0, Math.PI * 2);
+    ctx.arc(4, 5, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Lush radiating palm fronds
+    ctx.fillStyle = '#2E9E45';
+    ctx.strokeStyle = '#144D1E';
+    ctx.lineWidth = 2;
+    for (let f = 0; f < 6; f++) {
+      const ang = (f / 6) * Math.PI * 2 + sway * 0.03;
+      ctx.save();
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(16, -9, 31, 4);
+      ctx.quadraticCurveTo(15, 3, 0, 0);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  } else if (node.type === 'oak_tree') {
+    ctx.fillStyle = 'rgba(0,0,0,0.24)';
+    ctx.beginPath();
+    ctx.ellipse(sunShadowX * 0.7, 12 + sunShadowY * 0.3, 30, 14, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#79451E';
     ctx.strokeStyle = '#3B1E08';
     ctx.lineWidth = 3;
     ctx.fillRect(-9, -16, 18, 28);
     ctx.strokeRect(-9, -16, 18, 28);
-    const sway = Math.sin(t * 1.6 + node.x * 0.01) * 1.5;
-    ctx.fillStyle = node.region === 'shadow_hollow' ? '#235927' : '#2E7D32';
+    const sway = Math.sin(t * 1.6 + node.x * 0.01) * 1.6;
+    ctx.fillStyle =
+      node.region === 'shadow_hollow'
+        ? '#235927'
+        : node.region === 'emerald_jungle'
+        ? '#1B8A3B'
+        : '#2E7D32';
     ctx.beginPath();
     ctx.arc(sway - 12, -26, 22, 0, Math.PI * 2);
     ctx.arc(sway + 12, -26, 22, 0, Math.PI * 2);
     ctx.arc(sway, -40, 24, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = node.region === 'shadow_hollow' ? '#337538' : '#43A047';
+    ctx.fillStyle =
+      node.region === 'shadow_hollow'
+        ? '#337538'
+        : node.region === 'emerald_jungle'
+        ? '#34B558'
+        : '#43A047';
     ctx.beginPath();
     ctx.arc(sway - 4, -42, 16, 0, Math.PI * 2);
     ctx.fill();
   } else if (node.type === 'pine_tree') {
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillStyle = 'rgba(0,0,0,0.24)';
     ctx.beginPath();
-    ctx.ellipse(0, 12, 26, 12, 0, 0, Math.PI * 2);
+    ctx.ellipse(sunShadowX * 0.65, 12 + sunShadowY * 0.3, 26, 12, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#6D3B17';
     ctx.strokeStyle = '#3B1E08';
     ctx.lineWidth = 3;
     ctx.fillRect(-7, -10, 14, 22);
     ctx.strokeRect(-7, -10, 14, 22);
-    const sway = Math.sin(t * 1.8 + node.y * 0.01) * 1.5;
+    const sway = Math.sin(t * 1.8 + node.y * 0.01) * 1.6;
     for (let layer = 0; layer < 3; layer++) {
       const yOff = -8 - layer * 16;
       const w = 30 - layer * 6;
@@ -1389,7 +1861,7 @@ function drawNode(
   } else if (node.type === 'stone_rock' || node.type === 'metal_vein') {
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
     ctx.beginPath();
-    ctx.ellipse(0, 10, 26, 12, 0, 0, Math.PI * 2);
+    ctx.ellipse(sunShadowX * 0.4, 10, 26, 12, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = node.type === 'metal_vein' ? '#546E7A' : '#8C939A';
     ctx.strokeStyle = '#263238';
@@ -1470,11 +1942,12 @@ function drawNode(
     ctx.stroke();
   } else if (node.type === 'mist_obelisk') {
     const pulse = 1 + Math.sin(t * 3.5) * 0.12;
-    ctx.fillStyle = 'rgba(77, 208, 225, 0.28)';
+    ctx.fillStyle =
+      node.region === 'emerald_jungle' ? 'rgba(16, 185, 129, 0.32)' : 'rgba(77, 208, 225, 0.28)';
     ctx.beginPath();
     ctx.arc(0, -16, 30 * pulse, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#546E7A';
+    ctx.fillStyle = node.region === 'emerald_jungle' ? '#335E53' : '#546E7A';
     ctx.strokeStyle = '#1C313A';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -1486,7 +1959,7 @@ function drawNode(
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#4DD0E1';
+    ctx.fillStyle = node.region === 'emerald_jungle' ? '#34D399' : '#4DD0E1';
     ctx.beginPath();
     ctx.arc(0, -24, 6, 0, Math.PI * 2);
     ctx.fill();
@@ -1501,7 +1974,10 @@ function drawStructure(
   x: number,
   y: number,
   t: number,
-  isTarget: boolean
+  isTarget: boolean,
+  isNight: boolean,
+  sunShadowX: number,
+  sunShadowY: number
 ) {
   ctx.save();
   ctx.translate(x, y);
@@ -1515,10 +1991,12 @@ function drawStructure(
     ctx.stroke();
   }
 
-  ctx.fillStyle = 'rgba(0,0,0,0.22)';
-  ctx.beginPath();
-  ctx.ellipse(0, def.height * 0.35, def.width * 0.45, 14, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (type !== 'bridge') {
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath();
+    ctx.ellipse(sunShadowX * 0.5, def.height * 0.35 + sunShadowY * 0.2, def.width * 0.45, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   if (type === 'campfire') {
     ctx.fillStyle = '#78909C';
@@ -1542,6 +2020,66 @@ function drawStructure(
     ctx.beginPath();
     ctx.arc(0, -2, 6, 0, Math.PI * 2);
     ctx.fill();
+  } else if (type === 'torch_post') {
+    ctx.fillStyle = '#6D3B17';
+    ctx.strokeStyle = '#2A1405';
+    ctx.lineWidth = 2.5;
+    ctx.fillRect(-5, -18, 10, 34);
+    ctx.strokeRect(-5, -18, 10, 34);
+    const flicker = Math.sin(t * 16) * 2.5;
+    ctx.fillStyle = '#FF7043';
+    ctx.beginPath();
+    ctx.arc(0, -22 + flicker * 0.4, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFEE58';
+    ctx.beginPath();
+    ctx.arc(0, -21 + flicker * 0.3, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (type === 'well') {
+    ctx.fillStyle = '#78909C';
+    ctx.strokeStyle = '#263238';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 30, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#29B6F6';
+    ctx.beginPath();
+    ctx.ellipse(0, 9, 20, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#5D361B';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(-22, 6);
+    ctx.lineTo(-22, -24);
+    ctx.moveTo(22, 6);
+    ctx.lineTo(22, -24);
+    ctx.stroke();
+    ctx.fillStyle = '#A05A2C';
+    ctx.strokeStyle = '#4C2700';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-30, -22);
+    ctx.lineTo(0, -40);
+    ctx.lineTo(30, -22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (type === 'bridge') {
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(-54, -26, 108, 60);
+    ctx.fillStyle = '#9C5A25';
+    ctx.strokeStyle = '#4C2700';
+    ctx.lineWidth = 2.6;
+    for (let bx = -52; bx < 44; bx += 16) {
+      ctx.fillRect(bx, -28, 14, 56);
+      ctx.strokeRect(bx, -28, 14, 56);
+    }
+    // Corner rail posts
+    ctx.fillStyle = '#6D3B17';
+    [[-50, -28], [44, -28], [-50, 22], [44, 22]].forEach(([px, py]) => {
+      ctx.fillRect(px, py, 7, 7);
+    });
   } else if (type === 'house') {
     ctx.fillStyle = '#E3B57E';
     ctx.strokeStyle = '#4C2700';
@@ -1559,6 +2097,12 @@ function drawStructure(
     ctx.fillStyle = '#5D3A1A';
     ctx.fillRect(-14, 12, 28, 32);
     ctx.strokeRect(-14, 12, 28, 32);
+    // Warm lit cabin windows
+    ctx.fillStyle = isNight ? '#FDE047' : '#93C5FD';
+    ctx.fillRect(-40, 2, 16, 14);
+    ctx.strokeRect(-40, 2, 16, 14);
+    ctx.fillRect(24, 2, 16, 14);
+    ctx.strokeRect(24, 2, 16, 14);
   } else if (type === 'workshop') {
     ctx.fillStyle = '#90A4AE';
     ctx.strokeStyle = '#263238';
@@ -1715,13 +2259,25 @@ function drawEnemy(ctx: CanvasRenderingContext2D, enemy: WorldEnemy, t: number, 
   ctx.save();
   ctx.translate(enemy.x, enemy.y);
 
+  // Windup strike telegraph ring
+  if (enemy.aiState === 'windup') {
+    ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 30 + Math.sin(t * 28) * 3, 17, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   ctx.fillStyle = 'rgba(0,0,0,0.28)';
   ctx.beginPath();
   ctx.ellipse(0, 13, 18, 8, 0, 0, Math.PI * 2);
   ctx.fill();
 
   const flash = enemy.hitFlash > 0;
-  const r = enemy.species === 'bear' || enemy.species === 'bandit_brute' ? 20 : 15;
+  const r =
+    enemy.species === 'bear' || enemy.species === 'bandit_brute' || enemy.species === 'stone_golem'
+      ? 21
+      : 15;
   ctx.strokeStyle = '#1B1108';
   ctx.lineWidth = 2.4;
 
@@ -1743,6 +2299,49 @@ function drawEnemy(ctx: CanvasRenderingContext2D, enemy: WorldEnemy, t: number, 
     ctx.fillStyle = flash ? '#FFFFFF' : '#B0BEC5';
     ctx.beginPath();
     ctx.ellipse(10, 0, 7, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (enemy.species === 'jungle_panther') {
+    ctx.fillStyle = flash ? '#FFFFFF' : '#1E293B';
+    ctx.beginPath();
+    ctx.ellipse(-2, 2, 16, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Sleek tail
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(-16, 2);
+    ctx.quadraticCurveTo(-26, -6 + Math.sin(t * 7) * 4, -22, -14);
+    ctx.stroke();
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.arc(10, -2, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (enemy.species === 'stone_golem') {
+    ctx.fillStyle = flash ? '#FFFFFF' : '#576268';
+    ctx.strokeStyle = '#1C2428';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(-19, -20, 38, 36, 8);
+    ctx.fill();
+    ctx.stroke();
+    // Glowing emerald core rune
+    ctx.fillStyle = '#10B981';
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(7, -1);
+    ctx.lineTo(0, 8);
+    ctx.lineTo(-7, -1);
+    ctx.closePath();
+    ctx.fill();
+    // Massive boulder fists
+    ctx.fillStyle = '#434C52';
+    ctx.beginPath();
+    ctx.arc(-22, 4, 8, 0, Math.PI * 2);
+    ctx.arc(22, 4, 8, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   } else if (enemy.species === 'bear') {
@@ -1789,26 +2388,22 @@ function drawEnemy(ctx: CanvasRenderingContext2D, enemy: WorldEnemy, t: number, 
     const cloakColor = flash ? '#FFFFFF' : isBrute ? '#4A1B1B' : isScout ? '#243B40' : '#4E2A1E';
     const trimColor = flash ? '#FFFFFF' : isBrute ? '#B71C1C' : isScout ? '#00838F' : '#C62828';
 
-    // Body / Armored Mantle
     ctx.fillStyle = cloakColor;
     ctx.beginPath();
     ctx.roundRect(isBrute ? -15 : -11, -6, isBrute ? 30 : 22, 22, 6);
     ctx.fill();
     ctx.stroke();
 
-    // Hood / Head
     ctx.fillStyle = flash ? '#FFFFFF' : '#3E2723';
     ctx.beginPath();
     ctx.arc(0, -13, isBrute ? 12 : 10, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Crimson / Teal Bandana Mask
     ctx.fillStyle = trimColor;
     ctx.fillRect(-8, -13, 16, 6);
     ctx.strokeRect(-8, -13, 16, 6);
 
-    // Weapon (Blade / Daggers / Heavy Axe)
     ctx.strokeStyle = '#B0BEC5';
     ctx.lineWidth = isBrute ? 4.5 : 3;
     ctx.beginPath();
@@ -1816,7 +2411,6 @@ function drawEnemy(ctx: CanvasRenderingContext2D, enemy: WorldEnemy, t: number, 
     ctx.lineTo(isBrute ? 23 : 19, isBrute ? -15 : -11);
     ctx.stroke();
 
-    // Leader war-crest
     if (enemy.isLeader) {
       ctx.fillStyle = '#F5B82E';
       ctx.beginPath();
@@ -1827,7 +2421,6 @@ function drawEnemy(ctx: CanvasRenderingContext2D, enemy: WorldEnemy, t: number, 
       ctx.fill();
     }
 
-    // Bandit Torch Flare at night
     if (isNight) {
       ctx.fillStyle = '#FF8F00';
       ctx.beginPath();
@@ -1835,7 +2428,6 @@ function drawEnemy(ctx: CanvasRenderingContext2D, enemy: WorldEnemy, t: number, 
       ctx.fill();
     }
   } else {
-    // Shadow Beast
     ctx.fillStyle = 'rgba(106, 27, 154, 0.35)';
     ctx.beginPath();
     ctx.arc(0, 0, 21 + Math.sin(t * 7) * 2, 0, Math.PI * 2);
@@ -1854,21 +2446,29 @@ function drawEnemy(ctx: CanvasRenderingContext2D, enemy: WorldEnemy, t: number, 
     ctx.stroke();
   }
 
-  // Eyes
-  const isChasing = enemy.aggro || enemy.aiState === 'chase';
+  const isChasing = enemy.aggro || enemy.aiState === 'chase' || enemy.aiState === 'windup';
   const isInvestigating = !isChasing && enemy.aiState === 'investigate';
-  const eyeY = enemy.species.startsWith('bandit') ? -15 : -3;
-  ctx.fillStyle = isChasing ? '#FF5252' : '#FFE082';
+  const eyeY = enemy.species.startsWith('bandit') ? -15 : enemy.species === 'stone_golem' ? -13 : -3;
+  ctx.fillStyle =
+    enemy.aiState === 'windup'
+      ? '#EF4444'
+      : isChasing
+      ? '#FF5252'
+      : enemy.species === 'jungle_panther'
+      ? '#A3E635'
+      : enemy.species === 'stone_golem'
+      ? '#34D399'
+      : '#FFE082';
   ctx.beginPath();
   ctx.arc(-4, eyeY, 2.3, 0, Math.PI * 2);
   ctx.arc(4, eyeY, 2.3, 0, Math.PI * 2);
   ctx.fill();
 
   if (isChasing) {
-    ctx.fillStyle = '#FF5252';
+    ctx.fillStyle = enemy.aiState === 'windup' ? '#FDE047' : '#FF5252';
     ctx.font = 'bold 16px Boogaloo, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('!', 0, -r - 12 + Math.sin(t * 10) * 2);
+    ctx.fillText(enemy.aiState === 'windup' ? '⚡' : '!', 0, -r - 12 + Math.sin(t * 10) * 2);
   } else if (isInvestigating) {
     ctx.fillStyle = '#FFD54F';
     ctx.font = 'bold 15px Boogaloo, sans-serif';
@@ -1886,47 +2486,85 @@ function drawEnemy(ctx: CanvasRenderingContext2D, enemy: WorldEnemy, t: number, 
   ctx.restore();
 }
 
-function drawPlayer(ctx: CanvasRenderingContext2D, gs: GameState) {
+function drawPlayer(
+  ctx: CanvasRenderingContext2D,
+  gs: GameState,
+  t: number,
+  sunShadowX: number,
+  sunShadowY: number
+) {
   const { player } = gs;
   ctx.save();
   ctx.translate(player.x, player.y);
 
+  const jumpArc = player.jumpTimer && player.jumpTimer > 0 ? Math.sin((player.jumpTimer / 0.42) * Math.PI) * 18 : 0;
+  const shadowScale = Math.max(0.55, 1 - jumpArc * 0.02);
+
+  // Ground shadow
   ctx.fillStyle = 'rgba(0,0,0,0.28)';
   ctx.beginPath();
-  ctx.ellipse(0, 15, 16, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(sunShadowX * 0.25, 15 + sunShadowY * 0.15, 16 * shadowScale, 7 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const walkBob = Math.abs(Math.sin(player.walkPhase)) * 3;
-  ctx.translate(0, -walkBob);
+  // Swimming water ripple ring around waist
+  if (player.isSwimming && jumpArc < 2) {
+    ctx.strokeStyle = 'rgba(224, 247, 250, 0.78)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 17 + Math.sin(t * 6) * 3, 8 + Math.cos(t * 6) * 1.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
-  const legOffset = Math.sin(player.walkPhase) * 4;
-  ctx.fillStyle = '#5D361B';
+  const walkBob = jumpArc > 0 ? 0 : Math.abs(Math.sin(player.walkPhase)) * 3;
+  ctx.translate(0, -walkBob - jumpArc + (player.isSwimming ? 5 : 0));
+
+  // Legs (hidden beneath water surface when swimming)
+  if (!player.isSwimming) {
+    const legOffset = Math.sin(player.walkPhase) * 4;
+    ctx.fillStyle = '#5D361B';
+    ctx.strokeStyle = '#241910';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-8, 6 + legOffset * 0.4, 6, 10, 2);
+    ctx.roundRect(2, 6 - legOffset * 0.4, 6, 10, 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Torso & Equipped Armor Style
+  const torsoColor =
+    player.hurtFlash > 0
+      ? '#FF8A80'
+      : player.equippedArmor === 'obsidian_armor'
+      ? '#311B4F'
+      : player.equippedArmor === 'explorer_cloak'
+      ? '#2E7D32'
+      : player.equippedArmor === 'leather_vest'
+      ? '#8D5122'
+      : '#F2E4CE';
+  ctx.fillStyle = torsoColor;
   ctx.strokeStyle = '#241910';
   ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(-8, 6 + legOffset * 0.4, 6, 10, 2);
-  ctx.roundRect(2, 6 - legOffset * 0.4, 6, 10, 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = player.hurtFlash > 0 ? '#FF8A80' : player.equippedArmor ? '#8D5122' : '#F2E4CE';
   ctx.beginPath();
   ctx.roundRect(-11, -10, 22, 19, 6);
   ctx.fill();
   ctx.stroke();
 
+  // Rugged Explorer Backpack (matching reference art)
   ctx.fillStyle = '#A05A2C';
   ctx.beginPath();
   ctx.roundRect(-14, -9, 6, 14, 3);
   ctx.fill();
   ctx.stroke();
 
+  // Head
   ctx.fillStyle = player.hurtFlash > 0 ? '#FFAB91' : '#FAD0AC';
   ctx.beginPath();
   ctx.arc(0, -18, 12, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
+  // Hair
   ctx.fillStyle = '#6E3512';
   ctx.beginPath();
   ctx.arc(0, -22, 12, Math.PI * 0.9, Math.PI * 2.1);
@@ -1936,6 +2574,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, gs: GameState) {
   ctx.fill();
   ctx.stroke();
 
+  // Eyes following facing direction
   const ex = player.facingX * 3;
   const ey = player.facingY * 1.5;
   ctx.fillStyle = '#241910';
@@ -1944,9 +2583,10 @@ function drawPlayer(ctx: CanvasRenderingContext2D, gs: GameState) {
   ctx.arc(4 + ex, -17 + ey, 1.8, 0, Math.PI * 2);
   ctx.fill();
 
+  // Equipped Tool / Weapon + Swing Trail
   const toolDef = ITEMS[player.equippedTool];
   const angleBase = Math.atan2(player.facingY, player.facingX);
-  const swingAngle = player.swingTimer > 0 ? Math.sin(player.swingTimer * Math.PI * 4) * 1.1 : 0;
+  const swingAngle = player.swingTimer > 0 ? Math.sin(player.swingTimer * Math.PI * 4) * 1.15 : 0;
 
   ctx.save();
   ctx.rotate(angleBase + swingAngle);
@@ -1976,13 +2616,19 @@ function drawPlayer(ctx: CanvasRenderingContext2D, gs: GameState) {
     ctx.lineTo(23, 8);
     ctx.closePath();
     ctx.fill();
+  } else if (toolDef.id === 'obsidian_pickaxe') {
+    ctx.fillStyle = '#7C3AED';
+    ctx.fillRect(20, -3, 8, 12);
+  } else if (toolDef.id === 'steel_axe') {
+    ctx.fillStyle = '#E2E8F0';
+    ctx.fillRect(20, -3, 8, 12);
   } else {
     ctx.fillStyle = '#B0BEC5';
     ctx.fillRect(20, -2, 7, 10);
   }
 
   if (player.swingTimer > 0) {
-    ctx.strokeStyle = 'rgba(255, 248, 225, 0.78)';
+    ctx.strokeStyle = 'rgba(255, 248, 225, 0.82)';
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.arc(0, 0, 32, -0.7, 0.7);

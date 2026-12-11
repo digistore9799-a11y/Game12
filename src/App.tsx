@@ -26,6 +26,7 @@ import {
   RECIPES,
   REGION_META,
   STRUCTURES,
+  WAYSTONES,
   createNewGameState,
   getRegionBounds,
   resolveGraphicsQuality,
@@ -50,12 +51,15 @@ import {
   buildDiscoveryMilestone,
   canPlaceStructure,
   checkPlayerCollision,
+  evaluateAchievements,
   findNearestInteraction,
   getDiscoveredZoneAt,
   getEffectiveDarkness,
   getNearbyLavaVent,
   grantXp,
+  isBeachAt,
   isInSwampPool,
+  isSwimmingAt,
 } from './utils/gameSimulation';
 import {
   hasLocalSave,
@@ -75,7 +79,8 @@ export default function App() {
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
   const [buildModeStructure, setBuildModeStructure] = useState<StructureType | null>(null);
-  const [buildPreviewPos, setBuildPreviewPos] = useState({ x: 1490, y: 1120 });
+  const [buildPreviewPos, setBuildPreviewPos] = useState({ x: 1890, y: 1370 });
+  const [sprintToggled, setSprintToggled] = useState(false);
 
   const [milestone, setMilestone] = useState<MilestoneBanner | null>(null);
   const [autosaveNotice, setAutosaveNotice] = useState<string | null>(null);
@@ -96,10 +101,12 @@ export default function App() {
   // Input & simulation refs
   const joystickRef = useRef({ x: 0, y: 0 });
   const keysRef = useRef<Record<string, boolean>>({});
+  const sprintToggleRef = useRef(false);
+  sprintToggleRef.current = sprintToggled;
   const stateRef = useRef(gameState);
   stateRef.current = gameState;
   const lastNoiseRef = useRef<{ x: number; y: number; radius: number; time: number } | null>(null);
-  const lastHorrorCueRef = useRef({ heartbeat: 0, ambientCue: 0, lavaTick: 0 });
+  const lastHorrorCueRef = useRef({ heartbeat: 0, ambientCue: 0, lavaTick: 0, footstep: 0, swimSplash: 0 });
   const vaultEntryRegionRef = useRef<RegionId>('main');
 
   // Sync audio volumes
@@ -116,54 +123,6 @@ export default function App() {
     window.addEventListener('resize', checkOrient);
     return () => window.removeEventListener('resize', checkOrient);
   }, []);
-
-  const actionHandlersRef = useRef<{
-    interact: () => void;
-    attack: () => void;
-    selectHotbar: (idx: number) => void;
-  }>({
-    interact: () => {},
-    attack: () => {},
-    selectHotbar: () => {},
-  });
-
-  // Keyboard movement + action shortcuts
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const lower = e.key.toLowerCase();
-      keysRef.current[lower] = true;
-      if (screen !== 'gameplay') return;
-      if (e.key === 'Escape') {
-        if (buildModeStructure) {
-          setBuildModeStructure(null);
-        } else if (overlay) {
-          setOverlay(null);
-        } else {
-          setOverlay('pause_settings');
-        }
-        return;
-      }
-      if (!overlay && !buildModeStructure) {
-        if (e.key >= '1' && e.key <= '6') {
-          actionHandlersRef.current.selectHotbar(Number(e.key) - 1);
-        } else if (lower === 'e') {
-          actionHandlersRef.current.interact();
-        } else if (e.key === ' ') {
-          e.preventDefault();
-          actionHandlersRef.current.attack();
-        }
-      }
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current[e.key.toLowerCase()] = false;
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-    };
-  }, [screen, overlay, buildModeStructure]);
 
   const spawnBurst = useCallback(
     (x: number, y: number, color: string, count = 8) => {
@@ -218,6 +177,89 @@ export default function App() {
     return stamped;
   }, []);
 
+  const applyAchievementsCheck = useCallback((candidate: GameState): GameState => {
+    const achRes = evaluateAchievements(candidate);
+    if (achRes.newlyUnlocked) {
+      soundEngine.play('achievement');
+      setMilestone({
+        title: `Achievement: ${achRes.newlyUnlocked.title}`,
+        subtitle: `${achRes.newlyUnlocked.description} (+${achRes.newlyUnlocked.xpReward} XP)`,
+        kind: 'achievement',
+      });
+    }
+    return achRes.state;
+  }, []);
+
+  // Dodge / Jump Roll Handler
+  const handleJump = useCallback(() => {
+    soundEngine.unlockAndStartAmbient();
+    const gs = stateRef.current;
+    if ((gs.player.jumpCooldown || 0) > 0 || gs.meters.energy < 8) return;
+    soundEngine.play('dodge');
+    spawnBurst(gs.player.x, gs.player.y + 8, gs.player.isSwimming ? '#80DEEA' : '#D7CCC8', 7);
+    setGameState((prev) => ({
+      ...prev,
+      meters: { ...prev.meters, energy: Math.max(0, prev.meters.energy - 8) },
+      player: {
+        ...prev.player,
+        jumpTimer: 0.42,
+        jumpCooldown: 1.05,
+      },
+    }));
+  }, [spawnBurst]);
+
+  const actionHandlersRef = useRef<{
+    interact: () => void;
+    attack: () => void;
+    jump: () => void;
+    selectHotbar: (idx: number) => void;
+  }>({
+    interact: () => {},
+    attack: () => {},
+    jump: () => {},
+    selectHotbar: () => {},
+  });
+
+  // Keyboard movement + action shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const lower = e.key.toLowerCase();
+      keysRef.current[lower] = true;
+      if (screen !== 'gameplay') return;
+      if (e.key === 'Escape') {
+        if (buildModeStructure) {
+          setBuildModeStructure(null);
+        } else if (overlay) {
+          setOverlay(null);
+        } else {
+          setOverlay('pause_settings');
+        }
+        return;
+      }
+      if (!overlay && !buildModeStructure) {
+        if (e.key >= '1' && e.key <= '6') {
+          actionHandlersRef.current.selectHotbar(Number(e.key) - 1);
+        } else if (lower === 'e') {
+          actionHandlersRef.current.interact();
+        } else if (lower === 'q') {
+          actionHandlersRef.current.jump();
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          actionHandlersRef.current.attack();
+        }
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      keysRef.current[e.key.toLowerCase()] = false;
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [screen, overlay, buildModeStructure]);
+
   // Periodic local autosave during gameplay
   useEffect(() => {
     if (screen !== 'gameplay') return;
@@ -242,6 +284,7 @@ export default function App() {
     const step = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      const nowSec = now / 1000;
 
       // Update transient particles & floating texts
       setParticles((prev) =>
@@ -256,12 +299,11 @@ export default function App() {
       );
 
       setGameState((prev) => {
-        let next = prev;
         const region = prev.activeRegion || 'main';
         const bounds = getRegionBounds(region);
         const diffMult = settings.difficulty === 'easy' ? 0.65 : settings.difficulty === 'hard' ? 1.45 : 1.0;
 
-        // Movement input (joystick + keyboard) with swamp bog slowdown
+        // Movement input (joystick + keyboard) with sprint, jump roll, bog slowdown & swimming
         let mx = joystickRef.current.x;
         let my = joystickRef.current.y;
         const k = keysRef.current;
@@ -276,19 +318,49 @@ export default function App() {
         let facingX = prev.player.facingX;
         let facingY = prev.player.facingY;
         let walkPhase = prev.player.walkPhase;
+        const jumpTimer = Math.max(0, (prev.player.jumpTimer || 0) - dt);
+        const jumpCooldown = Math.max(0, (prev.player.jumpCooldown || 0) - dt);
         const inBog = isInSwampPool(px, py, prev);
+        const swimmingNow = isSwimmingAt(px, py, prev);
+        const wantsSprint = !!(k['shift'] || sprintToggleRef.current);
+        const isSprinting = wantsSprint && !inBog && !swimmingNow && prev.meters.energy > 6 && mag > 0.2;
 
-        if (mag > 0.12) {
-          const nx = mx / Math.max(1, mag);
-          const ny = my / Math.max(1, mag);
-          const speed = (inBog ? 105 : 178) * Math.min(1, mag);
+        if (mag > 0.12 || jumpTimer > 0.12) {
+          const nx = mag > 0.12 ? mx / Math.max(1, mag) : facingX;
+          const ny = mag > 0.12 ? my / Math.max(1, mag) : facingY;
+          const baseSpd = inBog ? 105 : swimmingNow ? 128 : isSprinting ? 252 : 178;
+          const speed = jumpTimer > 0.12 ? 290 : baseSpd * Math.min(1, Math.max(0.45, mag));
           const candX = Math.max(90, Math.min(bounds.width - 90, px + nx * speed * dt));
           const candY = Math.max(90, Math.min(bounds.height - 90, py + ny * speed * dt));
           if (!checkPlayerCollision(candX, py, prev)) px = candX;
           if (!checkPlayerCollision(px, candY, prev)) py = candY;
-          facingX = nx;
-          facingY = ny;
-          walkPhase += dt * (inBog ? 7 : 11);
+          if (mag > 0.12) {
+            facingX = nx;
+            facingY = ny;
+          }
+          walkPhase += dt * (inBog ? 7 : isSprinting ? 15 : swimmingNow ? 8.5 : 11);
+
+          // Terrain-aware footsteps & water ripples
+          if (jumpTimer <= 0.05) {
+            if (swimmingNow) {
+              if (nowSec - lastHorrorCueRef.current.swimSplash > 0.42) {
+                lastHorrorCueRef.current.swimSplash = nowSec;
+                soundEngine.playFootstep('water');
+              }
+            } else {
+              const stepInterval = isSprinting ? 0.24 : 0.35;
+              if (nowSec - lastHorrorCueRef.current.footstep > stepInterval) {
+                lastHorrorCueRef.current.footstep = nowSec;
+                const surf =
+                  region === 'sunken_vault' || region === 'ashpeak_isle'
+                    ? 'stone'
+                    : isBeachAt(px, py, region)
+                    ? 'sand'
+                    : 'grass';
+                soundEngine.playFootstep(surf);
+              }
+            }
+          }
         }
 
         // Zone discovery
@@ -306,7 +378,7 @@ export default function App() {
           day += 1;
         }
 
-        // Dynamic Weather cycle
+        // Dynamic Weather cycle (6 rich weather types)
         let weather: WeatherType = prev.weather || 'clear';
         let weatherTimer = (prev.weatherTimer ?? 48) - dt;
         if (weatherTimer <= 0) {
@@ -315,13 +387,25 @@ export default function App() {
             weather = 'clear';
           } else if (region === 'ashpeak_isle') {
             const roll = Math.random();
-            weather = roll < 0.55 ? 'ashfall' : roll < 0.85 ? 'storm' : 'clear';
+            weather = roll < 0.5 ? 'ashfall' : roll < 0.78 ? 'storm' : roll < 0.9 ? 'cloudy' : 'clear';
           } else if (region === 'shadow_hollow' || region === 'mist_reef') {
             const roll = Math.random();
-            weather = roll < 0.55 ? 'mist' : roll < 0.85 ? 'storm' : 'clear';
+            weather = roll < 0.45 ? 'mist' : roll < 0.7 ? 'rain' : roll < 0.88 ? 'storm' : 'clear';
+          } else if (region === 'emerald_jungle') {
+            const roll = Math.random();
+            weather = roll < 0.45 ? 'clear' : roll < 0.72 ? 'rain' : roll < 0.88 ? 'cloudy' : 'storm';
           } else {
             const roll = Math.random();
-            weather = roll < 0.5 ? 'clear' : roll < 0.8 ? 'mist' : 'storm';
+            weather =
+              roll < 0.38
+                ? 'clear'
+                : roll < 0.56
+                ? 'cloudy'
+                : roll < 0.74
+                ? 'rain'
+                : roll < 0.88
+                ? 'mist'
+                : 'storm';
           }
           if (weather === 'storm') {
             soundEngine.play('thunder');
@@ -330,47 +414,75 @@ export default function App() {
 
         const dayInfo = getEffectiveDarkness(timeOfDay, region, weather);
 
-        // Survival meters
-        let hunger = Math.max(0, prev.meters.hunger - 0.36 * diffMult * dt);
-        let thirst = Math.max(0, prev.meters.thirst - 0.48 * diffMult * dt);
+        // Environmental ambient loop sync
+        if (region === 'sunken_vault') {
+          soundEngine.setEnvironmentLoop('underground');
+        } else if (weather === 'storm') {
+          soundEngine.setEnvironmentLoop('storm');
+        } else if (weather === 'rain') {
+          soundEngine.setEnvironmentLoop('rain');
+        } else if (isBeachAt(px, py, region) || swimmingNow) {
+          soundEngine.setEnvironmentLoop('shore');
+        } else {
+          soundEngine.setEnvironmentLoop('forest');
+        }
+
+        // Survival meters + Armor weather protection
+        const equippedArmorDef = prev.player.equippedArmor ? ITEMS[prev.player.equippedArmor] : null;
+        const weatherProtected = !!equippedArmorDef?.weatherProtect;
+        let hunger = Math.max(0, prev.meters.hunger - (isSprinting ? 0.46 : 0.35) * diffMult * dt);
+        let thirst = Math.max(0, prev.meters.thirst - (weather === 'ashfall' ? 0.56 : 0.46) * diffMult * dt);
         let energy = prev.meters.energy;
         let health = prev.meters.health;
 
         const nearWarmth =
           (region === 'main' &&
             prev.structures.some(
-              (s) => (s.type === 'campfire' || s.type === 'house') && Math.hypot(s.x - px, s.y - py) < 110
+              (s) =>
+                (s.type === 'campfire' || s.type === 'house' || s.type === 'torch_post') &&
+                Math.hypot(s.x - px, s.y - py) < 115
             )) ||
           prev.nodes.some(
             (n) => (n.region || 'main') === region && n.type === 'lantern_shrine' && Math.hypot(n.x - px, n.y - py) < 115
           );
+        const stormChill = weather === 'storm' && !nearWarmth && !weatherProtected ? 0.45 * diffMult : 0;
+
         if (nearWarmth) {
-          energy = Math.min(100, energy + 2.2 * dt);
+          energy = Math.min(100, energy + 2.4 * dt);
+        } else if (isSprinting) {
+          energy = Math.max(0, energy - 3.6 * dt);
+        } else if (swimmingNow) {
+          energy = Math.max(0, energy - 0.85 * diffMult * dt);
         } else if (mag > 0.2) {
-          energy = Math.max(0, energy - 0.28 * diffMult * dt);
+          energy = Math.max(0, energy - (0.28 * diffMult + stormChill) * dt);
         } else {
-          energy = Math.min(100, energy + 0.55 * dt);
+          energy = Math.min(100, energy + Math.max(0.1, 0.65 - stormChill * 0.5) * dt);
         }
 
         if (hunger <= 0 || thirst <= 0) {
           health = Math.max(0, health - 2.2 * diffMult * dt);
-        } else if (hunger > 65 && thirst > 65) {
+        } else if (hunger > 65 && thirst > 65 && energy > 25) {
           health = Math.min(100, health + 0.5 * dt);
         }
 
         let hurtFlash = Math.max(0, prev.player.hurtFlash - dt * 3);
-        const nowSec = now / 1000;
         if (getNearbyLavaVent(px, py, prev) && nowSec - lastHorrorCueRef.current.lavaTick > 1.2) {
           lastHorrorCueRef.current.lavaTick = nowSec;
-          health = Math.max(0, health - 7);
+          health = Math.max(0, health - (weatherProtected ? 4 : 7));
           hurtFlash = 1;
           soundEngine.play('hit');
         }
 
+        // Rain hydrates crops naturally!
+        const rainBoost = weather === 'rain' || weather === 'storm' ? 1.5 : 1;
+
         // Crop plot growth & node respawn
         const plots = prev.plots.map((pl) => {
+          if (pl.state === 'needs_water' && (weather === 'rain' || weather === 'storm')) {
+            return { ...pl, state: 'growing' as const, progress: Math.max(12, pl.progress) };
+          }
           if (pl.state !== 'growing') return pl;
-          const nextProg = pl.progress + dt * 4.5;
+          const nextProg = pl.progress + dt * 4.5 * rainBoost;
           if (nextProg >= 100) {
             return { ...pl, state: 'ready' as const, progress: 100 };
           }
@@ -421,17 +533,17 @@ export default function App() {
               vy = Math.sin(ang) * 28;
             }
           }
-          const anchorX = a.tamed ? 1560 : a.x;
-          const anchorY = a.tamed ? 1190 : a.y;
+          const anchorX = a.tamed ? 1960 : a.x;
+          const anchorY = a.tamed ? 1440 : a.y;
           let nx = a.x + vx * dt;
           let ny = a.y + vy * dt;
-          if (a.tamed && Math.hypot(nx - anchorX, ny - anchorY) > 150) {
+          if (a.tamed && Math.hypot(nx - anchorX, ny - anchorY) > 155) {
             nx = a.x;
             ny = a.y;
             vx = -vx;
             vy = -vy;
           }
-          if (checkPlayerCollision(nx, ny, prev, 12)) {
+          if (checkPlayerCollision(nx, ny, prev, 12, false)) {
             nx = a.x;
             ny = a.y;
             vx = 0;
@@ -440,22 +552,19 @@ export default function App() {
           return { ...a, x: nx, y: ny, vx, vy, moveTimer, produceTimer, produceReady };
         });
 
-        // Multi-State Intelligent Bandit & Enemy AI (patrol -> investigate -> chase + squad calls + distance throttling)
-        const armorMitigation = prev.player.equippedArmor
-          ? 1 - (ITEMS[prev.player.equippedArmor].defenseBonus || 0)
-          : 1;
+        // Multi-State Intelligent Bandit & Enemy AI (patrol -> investigate -> chase -> windup strike + squad calls)
+        const armorMitigation = equippedArmorDef ? 1 - (equippedArmorDef.defenseBonus || 0) : 1;
         const progMult = 1 + Math.min(0.4, (day - 1) * 0.04 + (prev.player.level - 1) * 0.03);
         const recentNoise =
           lastNoiseRef.current && nowSec - lastNoiseRef.current.time < 2.6 ? lastNoiseRef.current : null;
 
-        // Track active chasers for squad callouts
         const chaserPositions = prev.enemies
           .filter(
             (e) =>
               (e.region || 'main') === region &&
               e.hp > 0 &&
               e.respawnTimer <= 0 &&
-              (e.aggro || e.aiState === 'chase')
+              (e.aggro || e.aiState === 'chase' || e.aiState === 'windup')
           )
           .map((e) => ({ x: e.x, y: e.y }));
 
@@ -472,60 +581,69 @@ export default function App() {
                 hp: en.maxHp,
                 respawnTimer: 0,
                 aggro: false,
+                windupTimer: 0,
                 aiState: en.patrolPoints ? ('patrol' as const) : ('guard' as const),
               };
             }
             return { ...en, respawnTimer: rt };
           }
           if ((en.region || 'main') !== region) {
-            return en.aggro ? { ...en, aggro: false, aiState: 'guard' as const } : en;
+            return en.aggro ? { ...en, aggro: false, windupTimer: 0, aiState: 'guard' as const } : en;
           }
           if (en.nightOnly && !dayInfo.isNight) {
-            return { ...en, aggro: false, aiState: 'guard' as const };
+            return { ...en, aggro: false, windupTimer: 0, aiState: 'guard' as const };
           }
 
           const distToPlayer = Math.hypot(px - en.x, py - en.y);
-          // Distance throttling: distant enemies > 950px skip heavy steering
           if (distToPlayer > 950) {
-            return en.aggro ? { ...en, aggro: false, aiState: 'patrol' as const } : en;
+            return en.aggro ? { ...en, aggro: false, windupTimer: 0, aiState: 'patrol' as const } : en;
           }
 
           const isBandit = en.species.startsWith('bandit');
-          const baseDetect = en.species === 'bandit_scout' ? 225 : isBandit ? 200 : 180;
-          const detectRange = baseDetect * (dayInfo.isNight ? 1.32 : 1.0);
+          const baseDetect =
+            en.species === 'bandit_scout' || en.species === 'jungle_panther'
+              ? 235
+              : isBandit
+              ? 205
+              : 185;
+          const detectRange = baseDetect * (dayInfo.isNight ? 1.3 : 1.0);
           const squadAlerted =
-            isBandit &&
-            chaserPositions.some((c) => Math.hypot(c.x - en.x, c.y - en.y) < 240);
+            isBandit && chaserPositions.some((c) => Math.hypot(c.x - en.x, c.y - en.y) < 245);
 
           let aiState = en.aiState || (en.patrolPoints?.length ? 'patrol' : 'guard');
           let targetX = en.targetX;
           let targetY = en.targetY;
           let alertTimer = Math.max(0, (en.alertTimer ?? 0) - dt);
           let patrolIndex = en.patrolIndex ?? 0;
+          let windupTimer = en.windupTimer || 0;
 
-          const directSpot = distToPlayer < detectRange && distToPlayer > 10;
-          if (directSpot || squadAlerted) {
-            if (aiState !== 'chase' && !en.aggro) {
-              soundEngine.play(isBandit ? 'horn' : en.species === 'wolf' ? 'howl' : 'whisper');
+          if (aiState !== 'windup') {
+            const directSpot = distToPlayer < detectRange && distToPlayer > 10;
+            if (directSpot || squadAlerted) {
+              if (aiState !== 'chase' && !en.aggro) {
+                soundEngine.play(
+                  isBandit ? 'horn' : en.species === 'wolf' || en.species === 'jungle_panther' ? 'howl' : 'whisper'
+                );
+              }
+              aiState = 'chase';
+              alertTimer = 4.5;
+            } else if (aiState === 'chase' && distToPlayer > detectRange * 1.65 && alertTimer <= 0) {
+              aiState = en.patrolPoints?.length ? 'patrol' : 'return';
+            } else if (
+              aiState !== 'chase' &&
+              recentNoise &&
+              Math.hypot(recentNoise.x - en.x, recentNoise.y - en.y) <= recentNoise.radius
+            ) {
+              aiState = 'investigate';
+              targetX = recentNoise.x;
+              targetY = recentNoise.y;
+              alertTimer = 5.0;
+            } else if (aiState === 'investigate' && alertTimer <= 0) {
+              aiState = en.patrolPoints?.length ? 'patrol' : 'return';
             }
-            aiState = 'chase';
-            alertTimer = 4.5;
-          } else if (aiState === 'chase' && distToPlayer > detectRange * 1.65 && alertTimer <= 0) {
-            aiState = en.patrolPoints?.length ? 'patrol' : 'return';
-          } else if (
-            aiState !== 'chase' &&
-            recentNoise &&
-            Math.hypot(recentNoise.x - en.x, recentNoise.y - en.y) <= recentNoise.radius
-          ) {
-            aiState = 'investigate';
-            targetX = recentNoise.x;
-            targetY = recentNoise.y;
-            alertTimer = 5.0;
-          } else if (aiState === 'investigate' && alertTimer <= 0) {
-            aiState = en.patrolPoints?.length ? 'patrol' : 'return';
           }
 
-          const aggro = aiState === 'chase';
+          const aggro = aiState === 'chase' || aiState === 'windup';
           if (aggro || aiState === 'investigate') {
             closestThreatDist = Math.min(closestThreatDist, distToPlayer);
           }
@@ -535,21 +653,33 @@ export default function App() {
           let cooldown = Math.max(0, en.attackCooldown - dt);
           const hitFlash = Math.max(0, en.hitFlash - dt * 5);
 
-          if (aiState === 'chase' && distToPlayer > 8) {
+          if (aiState === 'windup') {
+            windupTimer -= dt;
+            if (windupTimer <= 0) {
+              windupTimer = 0;
+              aiState = 'chase';
+              cooldown = en.species === 'stone_golem' ? 1.5 : 1.15;
+              const hitRange = en.species === 'stone_golem' ? 54 : 44;
+              // Dodge invulnerability during jump arc!
+              if (distToPlayer <= hitRange && jumpTimer <= 0.1) {
+                const dmg = Math.round(en.damage * diffMult * progMult * armorMitigation);
+                health = Math.max(0, health - dmg);
+                hurtFlash = 1;
+                soundEngine.play('hit');
+              }
+            }
+          } else if (aiState === 'chase' && distToPlayer > 8) {
             const spd = en.speed * (dayInfo.isNight ? 1.14 : 1.0);
             const ux = (px - en.x) / distToPlayer;
             const uy = (py - en.y) / distToPlayer;
             const candEx = ex + ux * spd * dt;
             const candEy = ey + uy * spd * dt;
-            if (!checkPlayerCollision(candEx, ey, prev, 14)) ex = candEx;
-            if (!checkPlayerCollision(ex, candEy, prev, 14)) ey = candEy;
+            if (!checkPlayerCollision(candEx, ey, prev, 14, false)) ex = candEx;
+            if (!checkPlayerCollision(ex, candEy, prev, 14, false)) ey = candEy;
 
-            if (distToPlayer < 36 && cooldown <= 0) {
-              const dmg = Math.round(en.damage * diffMult * progMult * armorMitigation);
-              health = Math.max(0, health - dmg);
-              hurtFlash = 1;
-              cooldown = 1.2;
-              soundEngine.play('hit');
+            if (distToPlayer < 40 && cooldown <= 0) {
+              aiState = 'windup';
+              windupTimer = en.species === 'stone_golem' || en.species === 'bandit_brute' ? 0.52 : 0.34;
             }
           } else if (aiState === 'investigate' && targetX !== undefined && targetY !== undefined) {
             const dNoise = Math.hypot(targetX - ex, targetY - ey);
@@ -557,8 +687,8 @@ export default function App() {
               const spd = en.speed * 0.72;
               const candEx = ex + ((targetX - ex) / dNoise) * spd * dt;
               const candEy = ey + ((targetY - ey) / dNoise) * spd * dt;
-              if (!checkPlayerCollision(candEx, ey, prev, 14)) ex = candEx;
-              if (!checkPlayerCollision(ex, candEy, prev, 14)) ey = candEy;
+              if (!checkPlayerCollision(candEx, ey, prev, 14, false)) ex = candEx;
+              if (!checkPlayerCollision(ex, candEy, prev, 14, false)) ey = candEy;
             }
           } else if (aiState === 'patrol' && en.patrolPoints && en.patrolPoints.length > 0) {
             const wp = en.patrolPoints[patrolIndex % en.patrolPoints.length];
@@ -569,8 +699,8 @@ export default function App() {
               const spd = en.speed * 0.52;
               const candEx = ex + ((wp[0] - ex) / dWp) * spd * dt;
               const candEy = ey + ((wp[1] - ey) / dWp) * spd * dt;
-              if (!checkPlayerCollision(candEx, ey, prev, 14)) ex = candEx;
-              if (!checkPlayerCollision(ex, candEy, prev, 14)) ey = candEy;
+              if (!checkPlayerCollision(candEx, ey, prev, 14, false)) ex = candEx;
+              if (!checkPlayerCollision(ex, candEy, prev, 14, false)) ey = candEy;
             }
           } else if (Math.hypot(en.homeX - ex, en.homeY - ey) > 16) {
             const dh = Math.hypot(en.homeX - ex, en.homeY - ey);
@@ -584,6 +714,7 @@ export default function App() {
             y: ey,
             aggro,
             attackCooldown: cooldown,
+            windupTimer,
             hitFlash,
             aiState,
             patrolIndex,
@@ -622,7 +753,7 @@ export default function App() {
         const swingTimer = Math.max(0, prev.player.swingTimer - dt * 3.5);
         const scoutTimer = Math.max(0, (prev.scoutTimer || 0) - dt);
 
-        next = {
+        const nextCandidate: GameState = {
           ...prev,
           day,
           timeOfDay,
@@ -641,6 +772,10 @@ export default function App() {
             walkPhase,
             swingTimer,
             hurtFlash,
+            jumpTimer,
+            jumpCooldown,
+            isSprinting,
+            isSwimming: swimmingNow,
           },
           plots,
           nodes,
@@ -648,7 +783,7 @@ export default function App() {
           enemies,
         };
 
-        return next;
+        return nextCandidate;
       });
 
       animId = requestAnimationFrame(step);
@@ -657,6 +792,31 @@ export default function App() {
     animId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(animId);
   }, [screen, overlay, settings.difficulty]);
+
+  // Evaluate achievements smoothly whenever key progression counters change
+  useEffect(() => {
+    if (screen !== 'gameplay') return;
+    const achRes = evaluateAchievements(gameState);
+    if (achRes.newlyUnlocked) {
+      soundEngine.play('achievement');
+      setMilestone({
+        title: `Achievement: ${achRes.newlyUnlocked.title}`,
+        subtitle: `${achRes.newlyUnlocked.description} (+${achRes.newlyUnlocked.xpReward} XP)`,
+        kind: 'achievement',
+      });
+      setGameState(achRes.state);
+    }
+  }, [
+    screen,
+    gameState.discoveredZones.length,
+    gameState.discoveredWaystones?.length,
+    gameState.clues,
+    gameState.structures.length,
+    gameState.stats.cropsHarvested,
+    gameState.stats.fishCaught,
+    gameState.stats.animalsTamed,
+    gameState.stats.enemiesDefeated,
+  ]);
 
   // Check defeat condition (Storage Barn lowers resource loss from 30% to 10%)
   useEffect(() => {
@@ -715,14 +875,112 @@ export default function App() {
       const node = gs.nodes.find((n) => n.id === target.id);
       if (!node) return;
 
-      if (node.type === 'fresh_pond') {
+      if (node.type === 'fresh_pond' || node.type === 'waterfall') {
         soundEngine.play('drink');
-        spawnBurst(node.x, node.y, '#64B5F6', 10);
-        spawnFloat(gs.player.x, gs.player.y, '+40 Thirst', '#64B5F6');
+        spawnBurst(node.x, node.y, '#64B5F6', 12);
+        const thirstGain = node.type === 'waterfall' ? 45 : 40;
+        const energyGain = node.type === 'waterfall' ? 15 : 0;
+        spawnFloat(
+          gs.player.x,
+          gs.player.y,
+          energyGain > 0 ? `+${thirstGain} Thirst · +${energyGain} Energy` : `+${thirstGain} Thirst`,
+          '#64B5F6'
+        );
         setGameState((prev) => ({
           ...prev,
-          meters: { ...prev.meters, thirst: Math.min(100, prev.meters.thirst + 40) },
+          meters: {
+            ...prev.meters,
+            thirst: Math.min(100, prev.meters.thirst + thirstGain),
+            energy: Math.min(100, prev.meters.energy + energyGain),
+          },
         }));
+        return;
+      }
+
+      if (node.type === 'fishing_spot') {
+        soundEngine.play('fish');
+        spawnBurst(node.x, node.y, '#29B6F6', 12);
+        spawnFloat(node.x, node.y, '+1 Reef Fish', '#4DD0E1');
+        setGameState((prev) => {
+          const inv = { ...prev.inventory, tropical_fish: (prev.inventory.tropical_fish || 0) + 1 };
+          const res = grantXp(
+            {
+              ...prev,
+              inventory: inv,
+              meters: { ...prev.meters, energy: Math.max(0, prev.meters.energy - 3) },
+              stats: { ...prev.stats, fishCaught: (prev.stats.fishCaught || 0) + 1 },
+            },
+            18
+          );
+          if (res.leveledUpTo) {
+            setMilestone({
+              title: `Level ${res.leveledUpTo} Reached!`,
+              subtitle: 'You earned +1 Skill Point. Tap your portrait to upgrade skills.',
+              kind: 'level',
+            });
+          }
+          return applyAchievementsCheck(res.state);
+        });
+        return;
+      }
+
+      if (node.type === 'waystone') {
+        const discovered = gs.discoveredWaystones || [];
+        if (!discovered.includes(node.id)) {
+          soundEngine.play('waystone');
+          spawnBurst(node.x, node.y, '#38BDF8', 16);
+          setGameState((prev) => {
+            const nextWaystones = [...(prev.discoveredWaystones || []), node.id];
+            const res = grantXp(
+              {
+                ...prev,
+                discoveredWaystones: nextWaystones,
+                stats: {
+                  ...prev.stats,
+                  waystonesActivated: (prev.stats.waystonesActivated || 0) + 1,
+                },
+              },
+              45
+            );
+            return persistSave(applyAchievementsCheck(res.state), true);
+          });
+          setMilestone({
+            title: `${node.label || 'Ancient Waystone'} Attuned!`,
+            subtitle: 'Fast travel unlocked! Open the Map or touch any Waystone to teleport.',
+            kind: 'waystone',
+          });
+        } else {
+          soundEngine.play('tap');
+          setOverlay('map');
+        }
+        return;
+      }
+
+      if (node.type === 'treasure_buried') {
+        soundEngine.play('milestone');
+        spawnBurst(node.x, node.y, '#10B981', 15);
+        spawnFloat(node.x, node.y, '+1 Jade Shard · +2 Metal Ore · +Seed', '#6EE7B7');
+        setGameState((prev) => {
+          const inv = {
+            ...prev.inventory,
+            jade_shard: (prev.inventory.jade_shard || 0) + 1,
+            metal: (prev.inventory.metal || 0) + 2,
+            carrot_seed: (prev.inventory.carrot_seed || 0) + 1,
+          };
+          const nodes = prev.nodes.map((n) =>
+            n.id === node.id ? { ...n, hp: 0, respawnTimer: 180 } : n
+          );
+          const res = grantXp(
+            {
+              ...prev,
+              inventory: inv,
+              nodes,
+              stats: { ...prev.stats, chestsLooted: (prev.stats.chestsLooted || 0) + 1 },
+            },
+            32
+          );
+          return applyAchievementsCheck(res.state);
+        });
         return;
       }
 
@@ -791,20 +1049,20 @@ export default function App() {
               activeRegion: 'sunken_vault',
               sunkenVaultUnlocked: true,
               discoveredZones: zones,
-              player: { ...prev.player, x: 430, y: 650, facingX: 1, facingY: 0 },
+              player: { ...prev.player, x: 450, y: 720, facingX: 1, facingY: 0 },
             },
             prev.sunkenVaultUnlocked ? 5 : 40
           );
-          return persistSave(res.state, true);
+          return persistSave(applyAchievementsCheck(res.state), true);
         });
-        spawnFloat(430, 650, 'Entered Sunken Vault', '#4DD0E1');
+        spawnFloat(450, 720, 'Entered Sunken Vault', '#4DD0E1');
         return;
       }
 
       if (node.type === 'cavern_exit') {
         const exitReg = vaultEntryRegionRef.current === 'ashpeak_isle' ? 'ashpeak_isle' : 'main';
-        const rx = exitReg === 'ashpeak_isle' ? 1465 : 1445;
-        const ry = exitReg === 'ashpeak_isle' ? 920 : 595;
+        const rx = exitReg === 'ashpeak_isle' ? 1465 : 1845;
+        const ry = exitReg === 'ashpeak_isle' ? 920 : 845;
         soundEngine.play('pickup');
         setGameState((prev) =>
           persistSave(
@@ -850,8 +1108,16 @@ export default function App() {
           const nodes = prev.nodes.map((n) =>
             n.id === node.id ? { ...n, hp: 0, respawnTimer: 160 } : n
           );
-          const res = grantXp({ ...prev, inventory: inv, nodes }, 35);
-          return res.state;
+          const res = grantXp(
+            {
+              ...prev,
+              inventory: inv,
+              nodes,
+              stats: { ...prev.stats, chestsLooted: (prev.stats.chestsLooted || 0) + 1 },
+            },
+            35
+          );
+          return applyAchievementsCheck(res.state);
         });
         return;
       }
@@ -931,14 +1197,15 @@ export default function App() {
                 mistReefUnlocked: true,
                 shadowHollowUnlocked: true,
                 ashpeakUnlocked: true,
+                emeraldJungleUnlocked: true,
               },
               80
             );
-            return persistSave(res.state, true);
+            return persistSave(applyAchievementsCheck(res.state), true);
           });
           setMilestone({
             title: 'Archipelago Voyages Unlocked!',
-            subtitle: 'Mist Reef, Shadow Hollow, and Ashpeak Isle are now charted from the dock.',
+            subtitle: 'Mist Reef, Shadow Hollow, Ashpeak Isle, and Emerald Canopy are charted.',
             kind: 'island',
           });
         }
@@ -954,12 +1221,12 @@ export default function App() {
           setGameState((prev) => {
             const clues = prev.clues.map((c) => (c.id === node.clueId ? { ...c, discovered: true } : c));
             const res = grantXp({ ...prev, clues }, 60);
-            return res.state;
+            return applyAchievementsCheck(res.state);
           });
           setMilestone(buildDiscoveryMilestone(clueObj.title));
         } else {
           soundEngine.play('tap');
-          spawnFloat(node.x, node.y - 16, 'Beacon Log Recorded', '#4DD0E1');
+          spawnFloat(node.x, node.y - 16, 'Obelisk Inscribed', '#4DD0E1');
         }
         return;
       }
@@ -973,7 +1240,7 @@ export default function App() {
             const clues = prev.clues.map((c) => (c.id === node.clueId ? { ...c, discovered: true } : c));
             const nodes = prev.nodes.map((n) => (n.id === node.id ? { ...n, hp: 0, respawnTimer: 0 } : n));
             const res = grantXp({ ...prev, clues, nodes }, 40);
-            return res.state;
+            return applyAchievementsCheck(res.state);
           });
           if (clueObj) setMilestone(buildDiscoveryMilestone(clueObj.title));
         } else if (node.bookId) {
@@ -998,10 +1265,14 @@ export default function App() {
         return;
       }
 
-      // Resource node gathering (Trees, Driftwood, Rocks, Metal, Obsidian, Reef Crystal, Bushes, Herbs)
+      // Resource node gathering
       const tool = ITEMS[gs.player.equippedTool];
       const gatherBonus = 1 + (gs.skills.gathering - 1) * 0.25;
-      const isTree = node.type === 'oak_tree' || node.type === 'pine_tree' || node.type === 'driftwood';
+      const isTree =
+        node.type === 'oak_tree' ||
+        node.type === 'pine_tree' ||
+        node.type === 'palm_tree' ||
+        node.type === 'driftwood';
       const isRock =
         node.type === 'stone_rock' ||
         node.type === 'metal_vein' ||
@@ -1040,6 +1311,14 @@ export default function App() {
       let bonusId: ItemId | null = null;
       let bonusQty = 0;
 
+      if (node.type === 'palm_tree') {
+        yieldId = 'wood';
+        yieldQty = felled ? 3 : 1;
+        if (felled) {
+          bonusId = 'coconut';
+          bonusQty = 2;
+        }
+      }
       if (node.type === 'driftwood') {
         yieldId = 'wood';
         yieldQty = felled ? 3 : 1;
@@ -1062,8 +1341,8 @@ export default function App() {
         yieldId = 'metal';
         yieldQty = felled ? 3 : 1;
         if (felled) {
-          bonusId = 'stone';
-          bonusQty = 2;
+          bonusId = 'jade_shard';
+          bonusQty = 1;
         }
       }
       if (node.type === 'berry_bush') {
@@ -1109,7 +1388,11 @@ export default function App() {
             inventory: inv,
             nodes,
             meters: { ...prev.meters, energy: Math.max(0, prev.meters.energy - 1.5) },
-            player: { ...prev.player, swingTimer: 1 },
+            player: {
+              ...prev.player,
+              swingTimer: 1,
+              actionKind: isTree ? 'chop' : isRock ? 'mine' : 'interact',
+            },
           },
           xpGain
         );
@@ -1145,7 +1428,7 @@ export default function App() {
           const inv = { ...prev.inventory, [treatId]: prev.inventory[treatId] - 1 };
           const animals = prev.animals.map((a) =>
             a.id === animal.id
-              ? { ...a, tamed: true, region: 'main' as const, x: 1560, y: 1190, happy: true, hunger: 100 }
+              ? { ...a, tamed: true, region: 'main' as const, x: 1960, y: 1440, happy: true, hunger: 100 }
               : a
           );
           const res = grantXp(
@@ -1157,7 +1440,7 @@ export default function App() {
             },
             30
           );
-          return res.state;
+          return applyAchievementsCheck(res.state);
         });
       } else {
         setOverlay('farming');
@@ -1168,16 +1451,32 @@ export default function App() {
       if (st.type === 'house') {
         soundEngine.play('tap');
         setOverlay('shelter');
-      } else if (st.type === 'campfire') {
+      } else if (st.type === 'campfire' || st.type === 'torch_post') {
         soundEngine.play('eat');
-        spawnFloat(gs.player.x, gs.player.y, 'Rested! +Energy', '#88D982');
+        const eGain = st.type === 'campfire' ? 35 : 18;
+        spawnFloat(gs.player.x, gs.player.y, `Warmed! +${eGain} Energy`, '#88D982');
         setGameState((prev) => ({
           ...prev,
           meters: {
             ...prev.meters,
-            energy: Math.min(100, prev.meters.energy + 35),
+            energy: Math.min(100, prev.meters.energy + eGain),
           },
         }));
+      } else if (st.type === 'well') {
+        soundEngine.play('drink');
+        spawnBurst(st.x, st.y, '#64B5F6', 10);
+        spawnFloat(gs.player.x, gs.player.y, '+45 Thirst · +15 Energy', '#64B5F6');
+        setGameState((prev) => ({
+          ...prev,
+          meters: {
+            ...prev.meters,
+            thirst: Math.min(100, prev.meters.thirst + 45),
+            energy: Math.min(100, prev.meters.energy + 15),
+          },
+        }));
+      } else if (st.type === 'bridge') {
+        soundEngine.play('tap');
+        spawnFloat(st.x, st.y - 14, 'Sturdy Timber Deck', '#E3AA6B');
       } else if (st.type === 'workshop') {
         setOverlay('crafting');
       } else if (st.type === 'storage') {
@@ -1209,7 +1508,7 @@ export default function App() {
         }
       }
     }
-  }, [persistSave, spawnBurst, spawnFloat]);
+  }, [applyAchievementsCheck, persistSave, spawnBurst, spawnFloat]);
 
   // Handle Combat Attack
   const handleAttack = useCallback(() => {
@@ -1232,13 +1531,13 @@ export default function App() {
         en.hp > 0 &&
         en.respawnTimer <= 0 &&
         (!en.nightOnly || isNight) &&
-        Math.hypot(en.x - gs.player.x, en.y - gs.player.y) <= 84
+        Math.hypot(en.x - gs.player.x, en.y - gs.player.y) <= 88
     );
 
     if (hitEnemies.length === 0) {
       setGameState((prev) => ({
         ...prev,
-        player: { ...prev.player, swingTimer: 1 },
+        player: { ...prev.player, swingTimer: 1, actionKind: 'attack' },
       }));
       return;
     }
@@ -1249,7 +1548,7 @@ export default function App() {
     const updatedEnemies = gs.enemies.map((en) => {
       if (!hitEnemies.some((h) => h.id === en.id)) return en;
       const nextHp = en.hp - dmg;
-      spawnBurst(en.x, en.y, '#FF5252', 9);
+      spawnBurst(en.x, en.y, en.species === 'stone_golem' ? '#10B981' : '#FF5252', 9);
       spawnFloat(en.x, en.y, `-${dmg}`, '#FFB4AB');
       if (nextHp <= 0) {
         defeatedCount += 1;
@@ -1257,13 +1556,28 @@ export default function App() {
         if (en.species === 'goblin' || en.species === 'shadow_beast' || en.species.startsWith('bandit')) {
           lootDrops.metal = (lootDrops.metal || 0) + 1;
         }
+        if (en.species === 'stone_golem') {
+          lootDrops.jade_shard = (lootDrops.jade_shard || 0) + 1;
+          lootDrops.stone = (lootDrops.stone || 0) + 2;
+        }
+        if (en.species === 'jungle_panther') {
+          lootDrops.wool = (lootDrops.wool || 0) + 1;
+        }
         if (en.species === 'bandit_brute' || en.isLeader) {
           lootDrops.bandage = (lootDrops.bandage || 0) + 1;
         }
         if (en.species === 'bandit' || en.species === 'bandit_scout') {
           lootDrops.berries = (lootDrops.berries || 0) + 1;
         }
-        return { ...en, hp: 0, respawnTimer: 75, aggro: false, aiState: 'guard' as const, hitFlash: 1 };
+        return {
+          ...en,
+          hp: 0,
+          respawnTimer: 75,
+          aggro: false,
+          windupTimer: 0,
+          aiState: 'guard' as const,
+          hitFlash: 1,
+        };
       }
       // Knockback & aggro alert
       const d = Math.max(1, Math.hypot(en.x - gs.player.x, en.y - gs.player.y));
@@ -1273,6 +1587,7 @@ export default function App() {
         x: en.x + ((en.x - gs.player.x) / d) * 20,
         y: en.y + ((en.y - gs.player.y) / d) * 20,
         aggro: true,
+        windupTimer: 0,
         aiState: 'chase' as const,
         alertTimer: 6,
         hitFlash: 1,
@@ -1291,7 +1606,7 @@ export default function App() {
           enemies: updatedEnemies,
           stats: { ...prev.stats, enemiesDefeated: prev.stats.enemiesDefeated + defeatedCount },
           meters: { ...prev.meters, energy: Math.max(0, prev.meters.energy - 2) },
-          player: { ...prev.player, swingTimer: 1 },
+          player: { ...prev.player, swingTimer: 1, actionKind: 'attack' },
         },
         defeatedCount * 24 + 5
       );
@@ -1302,9 +1617,9 @@ export default function App() {
           kind: 'level',
         });
       }
-      return res.state;
+      return applyAchievementsCheck(res.state);
     });
-  }, [spawnBurst, spawnFloat]);
+  }, [applyAchievementsCheck, spawnBurst, spawnFloat]);
 
   const handleSelectHotbar = (index: number) => {
     const itemId = gameState.player.hotbar[index];
@@ -1465,10 +1780,16 @@ export default function App() {
           : prev.plots;
 
       const res = grantXp(
-        { ...prev, inventory: inv, structures: nextStructures, plots: nextPlots },
+        {
+          ...prev,
+          inventory: inv,
+          structures: nextStructures,
+          plots: nextPlots,
+          stats: { ...prev.stats, structuresBuilt: nextStructures.length },
+        },
         def.xpReward
       );
-      return persistSave(res.state, true);
+      return persistSave(applyAchievementsCheck(res.state), true);
     });
     setBuildModeStructure(null);
   };
@@ -1527,7 +1848,7 @@ export default function App() {
         },
         22
       );
-      return res.state;
+      return applyAchievementsCheck(res.state);
     });
   };
 
@@ -1581,6 +1902,7 @@ export default function App() {
   actionHandlersRef.current = {
     interact: handleInteract,
     attack: handleAttack,
+    jump: handleJump,
     selectHotbar: handleSelectHotbar,
   };
 
@@ -1606,10 +1928,40 @@ export default function App() {
           facingY: destination === 'main' ? -1 : 0,
         },
       };
-      return persistSave(next, true);
+      return persistSave(applyAchievementsCheck(next), true);
     });
     setOverlay(null);
     spawnFloat(meta.spawnX, meta.spawnY, `Arrived at ${meta.name}!`, '#F5B82E');
+  };
+
+  const handleFastTravel = (waystoneId: string) => {
+    const ws = WAYSTONES.find((w) => w.id === waystoneId);
+    if (!ws) return;
+    soundEngine.unlockAndStartAmbient();
+    soundEngine.play('waystone');
+    setGameState((prev) => {
+      const zoneName = getDiscoveredZoneAt(ws.x, ws.y, ws.region);
+      const zones =
+        zoneName && !prev.discoveredZones.includes(zoneName)
+          ? [...prev.discoveredZones, zoneName]
+          : prev.discoveredZones;
+      const next: GameState = {
+        ...prev,
+        activeRegion: ws.region,
+        discoveredZones: zones,
+        player: {
+          ...prev.player,
+          x: ws.x,
+          y: ws.y + 42,
+          facingX: 0,
+          facingY: 1,
+        },
+      };
+      return persistSave(next, true);
+    });
+    setOverlay(null);
+    spawnBurst(ws.x, ws.y + 42, '#38BDF8', 14);
+    spawnFloat(ws.x, ws.y + 42, `Arrived at ${ws.name}`, '#38BDF8');
   };
 
   const handleShelterRest = (mode: 'quick' | 'dawn') => {
@@ -1662,13 +2014,14 @@ export default function App() {
           mistReefUnlocked: true,
           shadowHollowUnlocked: true,
           ashpeakUnlocked: true,
+          emeraldJungleUnlocked: true,
         },
         true
       );
     });
     setMilestone({
       title: 'Archipelago Voyages Unlocked!',
-      subtitle: 'Mist Reef, Shadow Hollow, and Ashpeak Isle are ready at your dock.',
+      subtitle: 'Mist Reef, Shadow Hollow, Ashpeak Isle, and Emerald Canopy are ready at your dock.',
       kind: 'island',
     });
   };
@@ -1682,8 +2035,8 @@ export default function App() {
       meters: { health: 80, hunger: 65, thirst: 65, energy: 90 },
       player: {
         ...gameState.player,
-        x: house ? house.x : 1490,
-        y: house ? house.y + 68 : 1190,
+        x: house ? house.x : 1890,
+        y: house ? house.y + 68 : 1440,
         hurtFlash: 0,
       },
     };
@@ -1827,6 +2180,9 @@ export default function App() {
             autosaveNotice={autosaveNotice}
             buildModeStructure={buildModeStructure}
             buildPreviewPos={buildPreviewPos}
+            isSprinting={sprintToggled}
+            onToggleSprint={(val) => setSprintToggled((prev) => (val !== undefined ? val : !prev))}
+            onJump={handleJump}
             onJoystickMove={(vec) => {
               joystickRef.current = vec;
             }}
@@ -1884,6 +2240,7 @@ export default function App() {
               onClose={() => setOverlay(null)}
               onLaunchBoat={handleLaunchBoat}
               onVoyage={handleVoyage}
+              onFastTravel={handleFastTravel}
             />
           )}
 

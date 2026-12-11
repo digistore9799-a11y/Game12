@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowUp,
   Backpack,
   BookOpen,
   CheckCircle2,
@@ -9,6 +10,7 @@ import {
   ChevronRight,
   ChevronUp,
   Cloud,
+  CloudLightning,
   CloudRain,
   Compass,
   Droplets,
@@ -25,10 +27,12 @@ import {
   Sun,
   Swords,
   Utensils,
+  Waves,
+  Wind,
   X,
   Zap,
 } from 'lucide-react';
-import { ITEMS, REGION_META, STRUCTURES } from '../data/gameData';
+import { getRegionBounds, ITEMS, REGION_META, STRUCTURES, WAYSTONES } from '../data/gameData';
 import {
   GameSettings,
   GameState,
@@ -36,7 +40,13 @@ import {
   OverlayId,
   StructureType,
 } from '../types/game';
-import { canPlaceStructure, getEffectiveDarkness } from '../utils/gameSimulation';
+import {
+  canPlaceStructure,
+  CASCADE_STREAM_POINTS,
+  getEffectiveDarkness,
+  getIslandCoastlinePoints,
+  MAIN_STREAM_POINTS,
+} from '../utils/gameSimulation';
 import { ItemIcon, StructureIcon } from './GameIcons';
 
 interface HUDProps {
@@ -46,6 +56,9 @@ interface HUDProps {
   autosaveNotice: string | null;
   buildModeStructure: StructureType | null;
   buildPreviewPos: { x: number; y: number };
+  isSprinting: boolean;
+  onToggleSprint: (val?: boolean) => void;
+  onJump: () => void;
   onJoystickMove: (vec: { x: number; y: number }) => void;
   onSelectHotbar: (index: number) => void;
   onOpenOverlay: (overlay: OverlayId) => void;
@@ -64,6 +77,9 @@ export const HUD: React.FC<HUDProps> = ({
   autosaveNotice,
   buildModeStructure,
   buildPreviewPos,
+  isSprinting,
+  onToggleSprint,
+  onJump,
   onJoystickMove,
   onSelectHotbar,
   onOpenOverlay,
@@ -82,10 +98,27 @@ export const HUD: React.FC<HUDProps> = ({
     (inventory.berries || 0) +
     (inventory.carrots || 0) +
     (inventory.stew || 0) +
-    (inventory.egg || 0);
+    (inventory.egg || 0) +
+    (inventory.coconut || 0) +
+    (inventory.tropical_fish || 0) +
+    (inventory.grilled_fish || 0);
   const hasUndiscoveredClues = clues.some((c) => !c.discovered);
   const regionLabel = REGION_META[region].name;
   const tensionLevel = gameState.tensionLevel || 0;
+  const jumpCooldown = player.jumpCooldown || 0;
+  const showMinimap = settings.showMinimap !== false;
+
+  const minimapData = useMemo(() => {
+    const bounds = getRegionBounds(region);
+    const steps = region === 'main' ? 42 : 34;
+    const coastPts = getIslandCoastlinePoints(region, steps, 0)
+      .map((p) => `${((p.x / bounds.width) * 100).toFixed(1)},${((p.y / bounds.height) * 70).toFixed(1)}`)
+      .join(' ');
+    const grassPts = getIslandCoastlinePoints(region, steps, region === 'sunken_vault' ? -15 : -62)
+      .map((p) => `${((p.x / bounds.width) * 100).toFixed(1)},${((p.y / bounds.height) * 70).toFixed(1)}`)
+      .join(' ');
+    return { bounds, coastPts, grassPts };
+  }, [region]);
 
   // Virtual Joystick state
   const joyBaseRef = useRef<HTMLDivElement | null>(null);
@@ -129,6 +162,9 @@ export const HUD: React.FC<HUDProps> = ({
       'wall',
       'watchtower',
       'campfire',
+      'well',
+      'torch_post',
+      'bridge',
     ];
 
     return (
@@ -210,11 +246,23 @@ export const HUD: React.FC<HUDProps> = ({
 
   const joySize = settings.largeControls ? 'w-34 h-34 sm:w-40 sm:h-40' : 'w-28 h-28 sm:w-34 sm:h-34';
   const interactSize = settings.largeControls ? 'w-18 h-18 sm:w-20 sm:h-20' : 'w-16 h-16 sm:w-18 sm:h-18';
-  const secondaryActionSize = settings.largeControls ? 'w-14 h-14 sm:w-16 sm:h-16' : 'w-12 h-12 sm:w-14 sm:h-14';
+  const secondaryActionSize = settings.largeControls ? 'w-13 h-13 sm:w-15 sm:h-15' : 'w-11 h-11 sm:w-13 sm:h-13';
+  const miniActionSize = settings.largeControls ? 'w-11 h-11 sm:w-12 sm:h-12' : 'w-10 h-10 sm:w-11 sm:h-11';
+
+  const renderWeatherIcon = () => {
+    if (region === 'sunken_vault') return null;
+    if (weather === 'storm') return <CloudLightning className="w-3.5 h-3.5 text-gold shrink-0" />;
+    if (weather === 'rain') return <CloudRain className="w-3.5 h-3.5 text-thirst shrink-0" />;
+    if (weather === 'mist' || weather === 'cloudy') {
+      return <Cloud className="w-3.5 h-3.5 text-dark-on-surface-variant shrink-0" />;
+    }
+    if (weather === 'ashfall') return <Flame className="w-3.5 h-3.5 text-health shrink-0" />;
+    return null;
+  };
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between safe-hud">
-      {/* Subtle Stitch top-and-bottom edge scrims for guaranteed HUD legibility */}
+      {/* Subtle top-and-bottom edge scrims for guaranteed HUD legibility */}
       <div
         className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-hud-scrim/55 to-transparent pointer-events-none -z-10"
         aria-hidden="true"
@@ -289,7 +337,7 @@ export const HUD: React.FC<HUDProps> = ({
           </div>
         </section>
 
-        {/* TOP-CENTER: Always-Visible Compact Resource Pills + Day/Phase/Region Pill */}
+        {/* TOP-CENTER: Compact Resource Counters + Day/Phase/Weather/Region + Status Alerts */}
         <section
           aria-label="Carried resources and island time"
           className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5"
@@ -335,16 +383,18 @@ export const HUD: React.FC<HUDProps> = ({
             ) : (
               <Sun className="w-4 h-4 text-gold shrink-0" />
             )}
-            {weather === 'storm' && region !== 'sunken_vault' && (
-              <CloudRain className="w-3.5 h-3.5 text-thirst shrink-0" />
-            )}
-            {weather === 'mist' && region !== 'sunken_vault' && (
-              <Cloud className="w-3.5 h-3.5 text-dark-on-surface-variant shrink-0" />
-            )}
+            {renderWeatherIcon()}
             <span className="font-label text-[11px] sm:text-xs text-on-hud-scrim whitespace-nowrap">
               Day {day} · {dayInfo.phaseName} · {regionLabel}
             </span>
           </button>
+
+          {player.isSwimming && (
+            <div className="inline-flex items-center gap-1 bg-thirst/90 border-2 border-wood-border rounded-full px-2.5 py-1 shadow-md">
+              <Waves className="w-3.5 h-3.5 text-white shrink-0" />
+              <span className="font-label text-[11px] text-white whitespace-nowrap">Swimming</span>
+            </div>
+          )}
 
           {tensionLevel > 0.35 && (
             <div className="inline-flex items-center gap-1 bg-health/90 border-2 border-wood-border rounded-full px-2.5 py-1 shadow-md animate-pulse">
@@ -365,60 +415,168 @@ export const HUD: React.FC<HUDProps> = ({
           )}
         </section>
 
-        {/* TOP-RIGHT: Carved-Wood Quick Navigation + Pause/Settings */}
-        <nav aria-label="Game menus" className="pointer-events-auto flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => onOpenOverlay('farming')}
-            aria-label="Farming and Animal Care"
-            title="Farming & Animals"
-            className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded bg-light-secondary text-light-on-secondary border-2 border-wood-border border-b-4 hover:bg-wood-highlight active:translate-y-0.5 active:border-b-2 transition-transform duration-75 shadow-md"
-          >
-            <Sprout className="w-5 h-5 text-dark-primary" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenOverlay('building')}
-            aria-label="Build Mode"
-            title="Build Structures"
-            className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded bg-light-secondary text-light-on-secondary border-2 border-wood-border border-b-4 hover:bg-wood-highlight active:translate-y-0.5 active:border-b-2 transition-transform duration-75 shadow-md"
-          >
-            <Hammer className="w-5 h-5 text-gold" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenOverlay('map')}
-            aria-label="Open World Map"
-            title="World Map"
-            className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded bg-light-secondary text-light-on-secondary border-2 border-wood-border border-b-4 hover:bg-wood-highlight active:translate-y-0.5 active:border-b-2 transition-transform duration-75 shadow-md"
-          >
-            <MapIcon className="w-5 h-5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenOverlay('missions')}
-            aria-label="Open Story Journal"
-            title="Story Journal & Clues"
-            className="relative w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded bg-light-secondary text-light-on-secondary border-2 border-wood-border border-b-4 hover:bg-wood-highlight active:translate-y-0.5 active:border-b-2 transition-transform duration-75 shadow-md"
-          >
-            <BookOpen className="w-5 h-5" />
-            {hasUndiscoveredClues && (
-              <span
-                aria-hidden="true"
-                className="absolute -top-1 -right-1 inline-block w-3.5 h-3.5 rounded-full bg-gold border-2 border-wood-border"
-              />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenOverlay('pause_settings')}
-            aria-label="Pause Game and Settings"
-            title="Pause & Settings"
-            className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded bg-light-secondary text-light-on-secondary border-2 border-wood-border border-b-4 hover:bg-wood-highlight active:translate-y-0.5 active:border-b-2 transition-transform duration-75 shadow-md"
-          >
-            <Pause className="w-5 h-5" />
-          </button>
-        </nav>
+        {/* TOP-RIGHT: Quick Navigation + Optional Live Minimap */}
+        <div className="pointer-events-auto flex flex-col items-end gap-1.5 shrink-0">
+          <nav aria-label="Game menus" className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onOpenOverlay('farming')}
+              aria-label="Farming and Animal Care"
+              title="Farming & Animals"
+              className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded bg-light-secondary text-light-on-secondary border-2 border-wood-border border-b-4 hover:bg-wood-highlight active:translate-y-0.5 active:border-b-2 transition-transform duration-75 shadow-md"
+            >
+              <Sprout className="w-5 h-5 text-dark-primary" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenOverlay('building')}
+              aria-label="Build Mode"
+              title="Build Structures"
+              className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded bg-light-secondary text-light-on-secondary border-2 border-wood-border border-b-4 hover:bg-wood-highlight active:translate-y-0.5 active:border-b-2 transition-transform duration-75 shadow-md"
+            >
+              <Hammer className="w-5 h-5 text-gold" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenOverlay('map')}
+              aria-label="Open World Map"
+              title="World Map"
+              className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded bg-light-secondary text-light-on-secondary border-2 border-wood-border border-b-4 hover:bg-wood-highlight active:translate-y-0.5 active:border-b-2 transition-transform duration-75 shadow-md"
+            >
+              <MapIcon className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenOverlay('missions')}
+              aria-label="Open Story Journal"
+              title="Story Journal, Clues & Achievements"
+              className="relative w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded bg-light-secondary text-light-on-secondary border-2 border-wood-border border-b-4 hover:bg-wood-highlight active:translate-y-0.5 active:border-b-2 transition-transform duration-75 shadow-md"
+            >
+              <BookOpen className="w-5 h-5" />
+              {hasUndiscoveredClues && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-1 -right-1 inline-block w-3.5 h-3.5 rounded-full bg-gold border-2 border-wood-border"
+                />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenOverlay('pause_settings')}
+              aria-label="Pause Game and Settings"
+              title="Pause & Settings"
+              className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded bg-light-secondary text-light-on-secondary border-2 border-wood-border border-b-4 hover:bg-wood-highlight active:translate-y-0.5 active:border-b-2 transition-transform duration-75 shadow-md"
+            >
+              <Pause className="w-5 h-5" />
+            </button>
+          </nav>
+
+          {showMinimap && (
+            <button
+              type="button"
+              onClick={() => onOpenOverlay('map')}
+              aria-label="Live Region Minimap (tap to open full map)"
+              title="Tap to open full Archipelago Map"
+              className="hidden sm:block w-28 h-20 rounded-lg bg-[#084C7F]/90 border-2 border-wood-border shadow-lg overflow-hidden hover:border-gold active:scale-95 transition-transform"
+            >
+              <svg viewBox="0 0 100 70" className="w-full h-full">
+                <rect
+                  width="100"
+                  height="70"
+                  fill={
+                    region === 'sunken_vault'
+                      ? '#101422'
+                      : region === 'ashpeak_isle'
+                      ? '#242930'
+                      : region === 'shadow_hollow'
+                      ? '#133131'
+                      : '#0B5E9C'
+                  }
+                />
+                <polygon
+                  points={minimapData.coastPts}
+                  fill={
+                    region === 'sunken_vault'
+                      ? '#2A3042'
+                      : region === 'ashpeak_isle'
+                      ? '#5D5650'
+                      : region === 'shadow_hollow'
+                      ? '#8E7D60'
+                      : '#EED08B'
+                  }
+                />
+                <polygon
+                  points={minimapData.grassPts}
+                  fill={
+                    region === 'sunken_vault'
+                      ? '#3A4159'
+                      : region === 'ashpeak_isle'
+                      ? '#383330'
+                      : region === 'shadow_hollow'
+                      ? '#3D5C3A'
+                      : region === 'emerald_jungle'
+                      ? '#2E7D32'
+                      : '#589D32'
+                  }
+                />
+                {region === 'main' && (
+                  <>
+                    <polyline
+                      fill="none"
+                      stroke="#29B6F6"
+                      strokeWidth="1.6"
+                      points={MAIN_STREAM_POINTS.map(
+                        ([wx, wy]) =>
+                          `${((wx / minimapData.bounds.width) * 100).toFixed(1)},${((wy / minimapData.bounds.height) * 70).toFixed(1)}`
+                      ).join(' ')}
+                    />
+                    <polyline
+                      fill="none"
+                      stroke="#29B6F6"
+                      strokeWidth="1.4"
+                      points={CASCADE_STREAM_POINTS.map(
+                        ([wx, wy]) =>
+                          `${((wx / minimapData.bounds.width) * 100).toFixed(1)},${((wy / minimapData.bounds.height) * 70).toFixed(1)}`
+                      ).join(' ')}
+                    />
+                    {gameState.structures.map((st) => (
+                      <rect
+                        key={st.id}
+                        x={(st.x / minimapData.bounds.width) * 100 - 1.1}
+                        y={(st.y / minimapData.bounds.height) * 70 - 1.1}
+                        width="2.2"
+                        height="2.2"
+                        fill={st.type === 'campfire' ? '#FF7043' : '#FFD54F'}
+                      />
+                    ))}
+                  </>
+                )}
+                {WAYSTONES.filter((w) => w.region === region).map((ws) => {
+                  const active = (gameState.discoveredWaystones || []).includes(ws.id);
+                  return (
+                    <circle
+                      key={ws.id}
+                      cx={(ws.x / minimapData.bounds.width) * 100}
+                      cy={(ws.y / minimapData.bounds.height) * 70}
+                      r="1.9"
+                      fill={active ? '#4DD0E1' : '#90A4AE'}
+                      stroke="#0F172A"
+                      strokeWidth="0.6"
+                    />
+                  );
+                })}
+                <circle
+                  cx={(player.x / minimapData.bounds.width) * 100}
+                  cy={(player.y / minimapData.bounds.height) * 70}
+                  r="3"
+                  fill="#F5B82E"
+                  stroke="#1B1108"
+                  strokeWidth="1"
+                />
+              </svg>
+            </button>
+          )}
+        </div>
       </header>
 
       {/* FLOATING PROXIMITY PROMPT & AUTOSAVE BADGE */}
@@ -480,7 +638,7 @@ export const HUD: React.FC<HUDProps> = ({
         {/* BOTTOM-CENTER: 6-Slot Numbered Hotbar + Backpack + Craft */}
         <nav
           aria-label="Quick access hotbar"
-          className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 bg-hud-scrim/85 border-2 border-wood-border rounded-lg p-1.5 shadow-md overflow-x-auto max-w-[52vw] sm:max-w-none"
+          className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 bg-hud-scrim/85 border-2 border-wood-border rounded-lg p-1.5 shadow-md overflow-x-auto max-w-[46vw] sm:max-w-none"
         >
           {player.hotbar.slice(0, 6).map((itemId, idx) => {
             const active = player.activeHotbarIndex === idx;
@@ -546,44 +704,82 @@ export const HUD: React.FC<HUDProps> = ({
           </button>
         </nav>
 
-        {/* BOTTOM-RIGHT: Stitch 3-Button Action Cluster (Build / Attack / Interact) */}
-        <section aria-label="Action buttons" className="pointer-events-auto flex items-end gap-2 sm:gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => onOpenOverlay('building')}
-            aria-label="Quick Build Mode"
-            title="Build Structures"
-            className={`hidden sm:flex ${secondaryActionSize} rounded-full bg-light-secondary text-light-on-secondary border-2 border-wood-border border-b-4 shadow-md flex-col items-center justify-center hover:bg-wood-highlight active:translate-y-0.5 active:border-b-2 transition-transform duration-75`}
-          >
-            <Hammer className="w-5 h-5" />
-            <span className="font-label text-[11px] leading-none">Build</span>
-          </button>
+        {/* BOTTOM-RIGHT: Sprint / Dodge / Build / Attack / Interact */}
+        <section aria-label="Action buttons" className="pointer-events-auto flex flex-col items-end gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onToggleSprint()}
+              aria-label="Toggle Sprint"
+              aria-pressed={isSprinting}
+              title="Sprint (Shift)"
+              className={`${miniActionSize} rounded-full border-2 border-b-4 shadow-md flex flex-col items-center justify-center active:translate-y-0.5 active:border-b-2 transition-transform duration-75 ${
+                isSprinting
+                  ? 'bg-gold text-on-gold border-wood-border ring-2 ring-white/70'
+                  : 'bg-hud-scrim/85 text-on-hud-scrim border-wood-border'
+              }`}
+            >
+              <Wind className="w-4 h-4" />
+              <span className="font-label text-[9px] leading-none">Sprint</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onAttack}
-            aria-label="Attack"
-            className={`${secondaryActionSize} rounded-full bg-health text-white border-2 border-wood-border border-b-4 shadow-md flex flex-col items-center justify-center gap-0.5 active:translate-y-0.5 active:border-b-2 transition-transform duration-75`}
-          >
-            <Swords className="w-5 h-5 sm:w-6 sm:h-6" />
-            <span className="font-label text-[10px] sm:text-[11px] leading-none">Attack</span>
-          </button>
+            <button
+              type="button"
+              onClick={onJump}
+              disabled={jumpCooldown > 0}
+              aria-label="Jump or Dodge Roll"
+              title="Jump / Dodge Roll (Q)"
+              className={`${miniActionSize} rounded-full border-2 border-b-4 shadow-md flex flex-col items-center justify-center active:translate-y-0.5 active:border-b-2 transition-transform duration-75 ${
+                jumpCooldown > 0
+                  ? 'bg-dark-surface-container-high text-dark-on-surface-variant border-wood-border opacity-70'
+                  : 'bg-light-tertiary text-light-on-tertiary border-wood-border'
+              }`}
+            >
+              <ArrowUp className="w-4 h-4" />
+              <span className="font-label text-[9px] leading-none">
+                {jumpCooldown > 0 ? `${jumpCooldown.toFixed(1)}s` : 'Dodge'}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onInteract}
-            aria-label={nearestTarget ? `${nearestTarget.label} ${nearestTarget.actionLabel}` : 'Interact'}
-            className={`${interactSize} rounded-full border-2 border-b-4 shadow-lg flex flex-col items-center justify-center gap-0.5 active:translate-y-0.5 active:border-b-2 transition-transform duration-75 ${
-              nearestTarget
-                ? 'bg-light-primary hover:bg-light-primary-container text-light-on-primary border-wood-border ring-2 ring-gold/60'
-                : 'bg-dark-surface-container-high text-dark-on-surface-variant border-wood-border opacity-85'
-            }`}
-          >
-            <Hand className="w-6 h-6 sm:w-7 sm:h-7" />
-            <span className="font-label text-[11px] sm:text-xs leading-none">
-              {nearestTarget ? nearestTarget.actionLabel : 'Interact'}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => onOpenOverlay('building')}
+              aria-label="Quick Build Mode"
+              title="Build Structures"
+              className={`hidden sm:flex ${miniActionSize} rounded-full bg-light-secondary text-light-on-secondary border-2 border-wood-border border-b-4 shadow-md flex-col items-center justify-center hover:bg-wood-highlight active:translate-y-0.5 active:border-b-2 transition-transform duration-75`}
+            >
+              <Hammer className="w-4 h-4" />
+              <span className="font-label text-[9px] leading-none">Build</span>
+            </button>
+          </div>
+
+          <div className="flex items-end gap-2 sm:gap-2.5">
+            <button
+              type="button"
+              onClick={onAttack}
+              aria-label="Attack"
+              className={`${secondaryActionSize} rounded-full bg-health text-white border-2 border-wood-border border-b-4 shadow-md flex flex-col items-center justify-center gap-0.5 active:translate-y-0.5 active:border-b-2 transition-transform duration-75`}
+            >
+              <Swords className="w-5 h-5 sm:w-6 sm:h-6" />
+              <span className="font-label text-[10px] sm:text-[11px] leading-none">Attack</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onInteract}
+              aria-label={nearestTarget ? `${nearestTarget.label} ${nearestTarget.actionLabel}` : 'Interact'}
+              className={`${interactSize} rounded-full border-2 border-b-4 shadow-lg flex flex-col items-center justify-center gap-0.5 active:translate-y-0.5 active:border-b-2 transition-transform duration-75 ${
+                nearestTarget
+                  ? 'bg-light-primary hover:bg-light-primary-container text-light-on-primary border-wood-border ring-2 ring-gold/60'
+                  : 'bg-dark-surface-container-high text-dark-on-surface-variant border-wood-border opacity-85'
+              }`}
+            >
+              <Hand className="w-6 h-6 sm:w-7 sm:h-7" />
+              <span className="font-label text-[11px] sm:text-xs leading-none">
+                {nearestTarget ? nearestTarget.actionLabel : 'Interact'}
+              </span>
+            </button>
+          </div>
         </section>
       </footer>
     </div>

@@ -4,6 +4,8 @@ import {
   INITIAL_CLUES,
   V1_WORLD_OFFSET_X,
   V1_WORLD_OFFSET_Y,
+  V3_TO_V4_OFFSET_X,
+  V3_TO_V4_OFFSET_Y,
   createExpansionAnimals,
   createExpansionEnemies,
   createExpansionNodes,
@@ -16,10 +18,15 @@ const SETTINGS_KEY = 'island_lost_memories_settings_v1';
 
 export function migrateGameState(rawState: Partial<GameState>): GameState {
   const base = createNewGameState();
-  const isV1 = !rawState.version || rawState.version < 2;
+  const ver = rawState.version || 1;
+  const isV1 = ver < 2;
+  const isPreV4 = ver < 4;
 
-  const shiftX = isV1 ? V1_WORLD_OFFSET_X : 0;
-  const shiftY = isV1 ? V1_WORLD_OFFSET_Y : 0;
+  const shiftMainX = (isV1 ? V1_WORLD_OFFSET_X : 0) + (isPreV4 ? V3_TO_V4_OFFSET_X : 0);
+  const shiftMainY = (isV1 ? V1_WORLD_OFFSET_Y : 0) + (isPreV4 ? V3_TO_V4_OFFSET_Y : 0);
+  const activeRegion = rawState.activeRegion || 'main';
+  const playerShiftX = activeRegion === 'main' ? shiftMainX : 0;
+  const playerShiftY = activeRegion === 'main' ? shiftMainY : 0;
 
   const rawHotbar = Array.isArray(rawState.player?.hotbar)
     ? rawState.player.hotbar.slice(0, 6)
@@ -31,35 +38,38 @@ export function migrateGameState(rawState: Partial<GameState>): GameState {
   const player = {
     ...base.player,
     ...rawState.player,
-    x: (rawState.player?.x ?? base.player.x - shiftX) + shiftX,
-    y: (rawState.player?.y ?? base.player.y - shiftY) + shiftY,
+    x: (rawState.player?.x ?? base.player.x - playerShiftX) + playerShiftX,
+    y: (rawState.player?.y ?? base.player.y - playerShiftY) + playerShiftY,
     hotbar: rawHotbar,
     activeHotbarIndex: Math.min(5, Math.max(0, rawState.player?.activeHotbarIndex ?? 0)),
   };
 
   const structures = (rawState.structures || base.structures).map((st) => ({
     ...st,
-    x: st.x + shiftX,
-    y: st.y + shiftY,
+    x: st.x + shiftMainX,
+    y: st.y + shiftMainY,
     hp: st.hp ?? 150,
     maxHp: st.maxHp ?? 150,
   }));
 
   // Migrate existing nodes & append expansion nodes
   const migratedNodes: ResourceNode[] = (rawState.nodes || base.nodes).map((n) => {
-    const nx = n.x + shiftX;
-    const ny = n.y + shiftY;
-    if (n.id === 'dock_1') {
+    const reg = n.region || 'main';
+    const sx = reg === 'main' ? shiftMainX : 0;
+    const sy = reg === 'main' ? shiftMainY : 0;
+    const nx = n.x + sx;
+    const ny = n.y + sy;
+    if (n.id === 'dock_1' && isPreV4) {
       return {
         ...n,
-        region: n.region || 'main',
-        x: isV1 ? 1520 : nx,
-        y: isV1 ? 1720 : ny,
+        region: reg,
+        x: 1920,
+        y: 2240,
       };
     }
     return {
       ...n,
-      region: n.region || 'main',
+      region: reg,
       x: nx,
       y: ny,
     };
@@ -72,12 +82,17 @@ export function migrateGameState(rawState: Partial<GameState>): GameState {
   }
 
   // Migrate animals & append expansion animals
-  const migratedAnimals: WorldAnimal[] = (rawState.animals || base.animals).map((a) => ({
-    ...a,
-    region: a.region || 'main',
-    x: a.x + shiftX,
-    y: a.y + shiftY,
-  }));
+  const migratedAnimals: WorldAnimal[] = (rawState.animals || base.animals).map((a) => {
+    const reg = a.region || 'main';
+    const sx = reg === 'main' ? shiftMainX : 0;
+    const sy = reg === 'main' ? shiftMainY : 0;
+    return {
+      ...a,
+      region: reg,
+      x: a.x + sx,
+      y: a.y + sy,
+    };
+  });
   const animalIds = new Set(migratedAnimals.map((a) => a.id));
   for (const expAnimal of createExpansionAnimals()) {
     if (!animalIds.has(expAnimal.id)) {
@@ -85,20 +100,26 @@ export function migrateGameState(rawState: Partial<GameState>): GameState {
     }
   }
 
-  // Migrate enemies & append expansion enemies (and preserve patrol metadata on matching IDs)
+  // Migrate enemies & append expansion enemies (preserving patrol metadata on matching IDs)
   const expansionEnemies = createExpansionEnemies();
   const expansionEnemyMap = new Map(expansionEnemies.map((e) => [e.id, e]));
   const migratedEnemies: WorldEnemy[] = (rawState.enemies || base.enemies).map((en) => {
+    const reg = en.region || 'main';
+    const sx = reg === 'main' ? shiftMainX : 0;
+    const sy = reg === 'main' ? shiftMainY : 0;
     const expTemplate = expansionEnemyMap.get(en.id);
+    const shiftedPatrol = en.patrolPoints
+      ? en.patrolPoints.map(([px, py]): [number, number] => [px + sx, py + sy])
+      : expTemplate?.patrolPoints;
     return {
       ...en,
-      region: en.region || 'main',
-      x: en.x + shiftX,
-      y: en.y + shiftY,
-      homeX: en.homeX + shiftX,
-      homeY: en.homeY + shiftY,
+      region: reg,
+      x: en.x + sx,
+      y: en.y + sy,
+      homeX: en.homeX + sx,
+      homeY: en.homeY + sy,
       aiState: en.aiState ?? expTemplate?.aiState,
-      patrolPoints: en.patrolPoints ?? expTemplate?.patrolPoints,
+      patrolPoints: shiftedPatrol,
       isLeader: en.isLeader ?? expTemplate?.isLeader,
     };
   });
@@ -127,7 +148,7 @@ export function migrateGameState(rawState: Partial<GameState>): GameState {
   return {
     ...base,
     ...rawState,
-    version: 3,
+    version: 4,
     meters: { ...base.meters, ...rawState.meters },
     player,
     inventory: { ...base.inventory, ...rawState.inventory },
@@ -140,11 +161,14 @@ export function migrateGameState(rawState: Partial<GameState>): GameState {
     clues: mergedClues,
     books: mergedBooks,
     discoveredZones: rawState.discoveredZones || base.discoveredZones,
+    discoveredWaystones: rawState.discoveredWaystones || base.discoveredWaystones,
+    achievementsUnlocked: rawState.achievementsUnlocked || base.achievementsUnlocked,
     mistReefUnlocked: !!rawState.mistReefUnlocked,
     shadowHollowUnlocked: rawState.shadowHollowUnlocked ?? !!rawState.mistReefUnlocked,
     ashpeakUnlocked: rawState.ashpeakUnlocked ?? !!rawState.mistReefUnlocked,
+    emeraldJungleUnlocked: rawState.emeraldJungleUnlocked ?? !!rawState.mistReefUnlocked,
     sunkenVaultUnlocked: rawState.sunkenVaultUnlocked ?? false,
-    activeRegion: rawState.activeRegion || 'main',
+    activeRegion,
     scoutTimer: rawState.scoutTimer ?? 0,
     weather: rawState.weather || 'clear',
     weatherTimer: rawState.weatherTimer ?? 48,
@@ -178,7 +202,7 @@ export function loadGameState(): GameState | null {
 export function saveGameState(state: GameState): GameState {
   const stamped: GameState = {
     ...state,
-    version: 3,
+    version: 4,
     lastSavedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
   };
   try {

@@ -4,11 +4,17 @@ class SoundEngine {
   private musicVol = 0.55;
   private ambientTimer: number | null = null;
   private mood: 'calm' | 'tense' | 'underground' = 'calm';
+  private noiseSource: AudioBufferSourceNode | null = null;
+  private noiseFilter: BiquadFilterNode | null = null;
+  private noiseGain: GainNode | null = null;
+  private envKind: 'shore' | 'forest' | 'rain' | 'storm' | 'underground' = 'shore';
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
       }
@@ -19,26 +25,106 @@ class SoundEngine {
     return this.ctx;
   }
 
+  private ensureEnvLoop(ctx: AudioContext) {
+    if (this.noiseSource) return;
+    try {
+      const len = ctx.sampleRate * 2;
+      const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        // Soft pink-ish ocean/wind noise
+        last = (last + 0.04 * white) / 1.04;
+        data[i] = last * 2.2;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 380;
+
+      const gain = ctx.createGain();
+      gain.gain.value = 0.0001;
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start();
+
+      this.noiseSource = src;
+      this.noiseFilter = filter;
+      this.noiseGain = gain;
+    } catch {
+      // Ignore WebAudio restrictions cleanly
+    }
+  }
+
+  private updateEnvAudio() {
+    if (!this.ctx || !this.noiseGain || !this.noiseFilter) return;
+    const now = this.ctx.currentTime;
+    const baseVol = Math.max(this.musicVol, this.sfxVol * 0.45);
+    if (baseVol <= 0.02 || this.ctx.state !== 'running') {
+      this.noiseGain.gain.setTargetAtTime(0.0001, now, 0.2);
+      return;
+    }
+    let freq = 340;
+    let level = 0.012 * baseVol;
+    if (this.envKind === 'rain') {
+      freq = 1350;
+      level = 0.022 * baseVol;
+    } else if (this.envKind === 'storm') {
+      freq = 920;
+      level = 0.03 * baseVol;
+    } else if (this.envKind === 'underground') {
+      freq = 160;
+      level = 0.016 * baseVol;
+    } else if (this.envKind === 'forest') {
+      freq = 440;
+      level = 0.01 * baseVol;
+    } else {
+      freq = 320;
+      level = 0.014 * baseVol;
+    }
+    this.noiseFilter.frequency.setTargetAtTime(freq, now, 0.4);
+    this.noiseGain.gain.setTargetAtTime(level, now, 0.4);
+  }
+
   public setVolumes(music: number, sfx: number) {
     this.musicVol = Math.max(0, Math.min(1, music / 100));
     this.sfxVol = Math.max(0, Math.min(1, sfx / 100));
+    this.updateEnvAudio();
   }
 
   public setAmbientMood(mood: 'calm' | 'tense' | 'underground') {
     this.mood = mood;
   }
 
+  public setEnvironmentLoop(kind: 'shore' | 'forest' | 'rain' | 'storm' | 'underground') {
+    if (this.envKind !== kind) {
+      this.envKind = kind;
+      this.updateEnvAudio();
+    }
+  }
+
   public unlockAndStartAmbient() {
-    this.ensureContext();
+    const ctx = this.ensureContext();
+    if (ctx) {
+      this.ensureEnvLoop(ctx);
+      this.updateEnvAudio();
+    }
     if (this.ambientTimer !== null || typeof window === 'undefined') return;
     const calmNotes = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
     const tenseNotes = [110.0, 116.54, 130.81, 146.83, 164.81];
     const undergroundNotes = [98.0, 130.81, 155.56, 196.0];
 
     this.ambientTimer = window.setInterval(() => {
+      this.updateEnvAudio();
       if (this.musicVol <= 0.02) return;
-      const ctx = this.ctx;
-      if (!ctx || ctx.state !== 'running') return;
+      const c = this.ctx;
+      if (!c || c.state !== 'running') return;
 
       const palette =
         this.mood === 'underground'
@@ -47,23 +133,69 @@ class SoundEngine {
           ? tenseNotes
           : calmNotes;
       const freq = palette[Math.floor(Math.random() * palette.length)];
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
+      const osc = c.createOscillator();
+      const gain = c.createGain();
       osc.type = this.mood === 'calm' ? 'sine' : 'triangle';
-      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      osc.frequency.setValueAtTime(freq, c.currentTime);
       if (this.mood !== 'calm') {
-        osc.frequency.exponentialRampToValueAtTime(freq * 0.96, ctx.currentTime + 2.1);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.96, c.currentTime + 2.1);
       }
-      const peak = (this.mood === 'calm' ? 0.025 : 0.032) * this.musicVol;
+      const peak = (this.mood === 'calm' ? 0.024 : 0.032) * this.musicVol;
       const dur = this.mood === 'calm' ? 1.45 : 2.3;
-      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(peak, ctx.currentTime + 0.16);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur - 0.05);
+      gain.gain.setValueAtTime(0.0001, c.currentTime);
+      gain.gain.exponentialRampToValueAtTime(peak, c.currentTime + 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur - 0.05);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(c.destination);
       osc.start();
-      osc.stop(ctx.currentTime + dur);
+      osc.stop(c.currentTime + dur);
     }, 3100);
+  }
+
+  public playFootstep(surface: 'sand' | 'grass' | 'water' | 'stone') {
+    if (this.sfxVol <= 0.02) return;
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    const v = 0.042 * this.sfxVol;
+
+    if (surface === 'water') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(340 + Math.random() * 80, now);
+      osc.frequency.exponentialRampToValueAtTime(160, now + 0.09);
+      gain.gain.setValueAtTime(v * 1.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+      osc.start(now);
+      osc.stop(now + 0.11);
+    } else if (surface === 'stone') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(240 + Math.random() * 50, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.05);
+      gain.gain.setValueAtTime(v * 0.9, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+      osc.start(now);
+      osc.stop(now + 0.065);
+    } else if (surface === 'sand') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(135 + Math.random() * 25, now);
+      osc.frequency.exponentialRampToValueAtTime(75, now + 0.06);
+      gain.gain.setValueAtTime(v * 0.65, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+      osc.start(now);
+      osc.stop(now + 0.075);
+    } else {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(160 + Math.random() * 35, now);
+      osc.frequency.exponentialRampToValueAtTime(88, now + 0.055);
+      gain.gain.setValueAtTime(v * 0.72, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    }
   }
 
   public play(
@@ -84,6 +216,11 @@ class SoundEngine {
       | 'howl'
       | 'horn'
       | 'whisper'
+      | 'dodge'
+      | 'splash'
+      | 'fish'
+      | 'waystone'
+      | 'achievement'
   ) {
     if (this.sfxVol <= 0.02) return;
     const ctx = this.ensureContext();
@@ -173,7 +310,46 @@ class SoundEngine {
         osc.start(now);
         osc.stop(now + 0.17);
         break;
+      case 'dodge':
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(280, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.13);
+        gain.gain.setValueAtTime(v * 0.75, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.start(now);
+        osc.stop(now + 0.16);
+        break;
+      case 'splash':
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(260, now);
+        osc.frequency.exponentialRampToValueAtTime(120, now + 0.18);
+        gain.gain.setValueAtTime(v * 0.8, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.start(now);
+        osc.stop(now + 0.21);
+        break;
+      case 'fish':
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(480, now);
+        osc.frequency.setValueAtTime(640, now + 0.1);
+        osc.frequency.setValueAtTime(860, now + 0.2);
+        gain.gain.setValueAtTime(v * 0.9, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+        osc.start(now);
+        osc.stop(now + 0.36);
+        break;
+      case 'waystone':
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(392, now);
+        osc.frequency.setValueAtTime(523.25, now + 0.12);
+        osc.frequency.setValueAtTime(783.99, now + 0.24);
+        gain.gain.setValueAtTime(v * 1.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+        osc.start(now);
+        osc.stop(now + 0.58);
+        break;
       case 'milestone':
+      case 'achievement':
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(440, now);
         osc.frequency.setValueAtTime(554.37, now + 0.1);
